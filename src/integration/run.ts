@@ -147,6 +147,16 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
     entry.status = output.exitCode === 0 ? "pass" : output.exitCode === null || failure === "infrastructure" ? "inconclusive" : "fail"
     entry.reason = output.exitCode === 0 ? "Command exited successfully" : output.exitCode === null ? "Command timed out or terminated without an exit code" : `Command exited ${output.exitCode}`
     if (entry.status === "inconclusive") stopped = true
+    if (output.exitCode !== 0 && (output.stdout || output.stderr)) {
+      const logPath = `command-logs/${result.stages.indexOf(entry) + 1}-${entry.id}.log`
+      try {
+        await ensureContainedDirectory(root, resolve(directory, "command-logs"))
+        await atomicWriteFile(resolve(directory, logPath), Buffer.from(`[stdout]\n${output.stdout}\n[stderr]\n${output.stderr}\n`))
+        entry.reason += `. Local command log at ${logPath}`
+      } catch {
+        entry.reason += ". Local command log could not be saved."
+      }
+    }
   })
   try {
     await atomicWriteFile(resolve(directory, "suite.json"), Buffer.from(`${JSON.stringify(suite, null, 2)}\n`))

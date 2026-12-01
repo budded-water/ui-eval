@@ -24,6 +24,9 @@ The source repository is public, but the project has no package release or confi
 
 ### Added
 
+- Integration retains bounded output from failed or timed-out prepare/check
+  commands in local logs and shows their locations in the stage summary.
+
 - `supplemental-report` renders externally collected UI records as local HTML
   while preserving their reported outcome and scope.
 

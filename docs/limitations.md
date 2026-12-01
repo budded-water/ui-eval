@@ -22,6 +22,11 @@ forced termination and signals arriving during publication of a non-interrupted
 result provide no handoff. Consumers must adopt the updated error envelope and
 programmatic rejection type explicitly; the result schema is unchanged.
 
+Prepare/check logs contain only the bounded output returned by the command
+runner. A silent failure, a command that throws before returning output, an
+interruption, or a storage failure may leave no log. Logs are local diagnostics
+and do not establish acceptance.
+
 Native interruption can provide diagnostic `partialRun` references only after
 both report projections and owned cleanup finish; forced exit, storage failure
 or incomplete cleanup may leave unreferenced files. These references do not

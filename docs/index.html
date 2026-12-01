@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="6bbf51663dee5208f6878bfe9441553d311b1da144dd69a2ad4568434411bb5f">
+  <meta name="source-sha256" content="3e3992a343dafe6c984d21d1a3a7059d7c909e95fe8c7c9c7a6566c770e73ec4">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 6bbf51663dee5208f6878bfe9441553d311b1da144dd69a2ad4568434411bb5f</footer>
+        <footer>Source set SHA-256: 3e3992a343dafe6c984d21d1a3a7059d7c909e95fe8c7c9c7a6566c770e73ec4</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -1140,7 +1140,13 @@ prepare/check argv as reviewed executable configuration. Executing source must
 match its own clean checkout and the project pin before and after evaluation;
 this does not attest ignored build files or dependencies. Candidate source is
 fingerprinted across the invocation and mutations invalidate acceptance. Command
-output is bounded and withheld from summaries. Owned-process cleanup and scenario
+output is bounded and withheld from summaries and progress output. Failed or
+timed-out prepare/check commands with captured output get a local diagnostic log
+under the originating run&#39;s <code>command-logs/</code> directory. Writes reject symlink
+ancestors and use owner-only file permissions on POSIX. Reports carry only a
+relative locator as text. The logs contain unredacted output and are outside
+the acceptance evidence, so exclude them from shared artifacts.
+Owned-process cleanup and scenario
 deadlines remain bounded; unsettled cleanup stops later checks/captures. Adapter
 results require canonical JSON, source/scenario binding, complete variants and
 regular HTML. Persisted capture/manifest/plan/policy bindings and referenced CAS
@@ -2178,6 +2184,13 @@ Generated outputs must be ignored by Git; source/configuration changes caused by
 prepare, checks or concurrent edits invalidate acceptance. Timings cover prepare,
 each check/scenario and verification. Scenario timing combines capture, evaluation
 and report validation, not separately measured subphases.</p>
+<p>When prepare or a check fails or times out with captured output, look for
+<code>command-logs/&lt;stage-number&gt;-&lt;stage-id&gt;.log</code> next to the summaries. Stage numbers
+follow the order in <code>summary.json</code>. The stage reason identifies the saved log
+or reports a write failure. The file uses the command runner&#39;s existing output
+limit and keeps stdout and stderr separate. These local files can contain
+sensitive data. Exclude <code>command-logs/</code> when sharing reports or uploading
+artifacts. Status and acceptance depend on the command result.</p>
 <p>Web suites may declare <code>executionProfile</code>, <code>browserChannel</code>, scenario <code>policy</code>
 and <code>reference</code>. Raw visual review stays <code>needs-review</code>; this command does not
 apply Agent visual ceilings or waive review. Remote deployment/fixture rules
@@ -2905,6 +2918,10 @@ to retry/reuse evidence. Pre-initialization cancellation, publication failure,
 forced termination and signals arriving during publication of a non-interrupted
 result provide no handoff. Consumers must adopt the updated error envelope and
 programmatic rejection type explicitly; the result schema is unchanged.</p>
+<p>Prepare/check logs contain only the bounded output returned by the command
+runner. A silent failure, a command that throws before returning output, an
+interruption, or a storage failure may leave no log. Logs are local diagnostics
+and do not establish acceptance.</p>
 <p>Native interruption can provide diagnostic <code>partialRun</code> references only after
 both report projections and owned cleanup finish; forced exit, storage failure
 or incomplete cleanup may leave unreferenced files. These references do not

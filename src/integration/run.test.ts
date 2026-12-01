@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdtemp, mkdir, readFile, readdir, realpath, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -199,16 +199,20 @@ describe("integration runner", () => {
     expect(html).toContain("smoke: pass")
     expect(html).toContain("Geometry / typography constraints: unsupported")
     expect(html).not.toContain("sensitive command output")
+    await expect(stat(join(dirname(result.summaryPath), "command-logs"))).rejects.toMatchObject({ code: "ENOENT" })
     assertIntegrationResult(result)
   })
 
   it("lets an after check reject passing browser reports without rewriting their truth", async () => {
     const root = await project()
-    await update(root, (suite) => { suite.checks = [{ id: "api-contract", command: process.execPath, args: ["-e", "process.exit(1)"], timeoutMs: 1000,
+    await update(root, (suite) => { suite.checks = [{ id: "api-contract", command: process.execPath, args: ["-e", "console.error('synthetic check output'); process.exitCode = 1"], timeoutMs: 1000,
       phase: "after", dimension: "api-data", failureOutcome: "candidate" }] })
     const result = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, dependencies)
     expect(result).toMatchObject({ status: "fail", exitCode: 1 })
-    expect(result.stages.find((stage) => stage.id === "api-contract")?.status).toBe("fail")
+    const checkIndex = result.stages.findIndex((stage) => stage.id === "api-contract")
+    const logPath = `command-logs/${checkIndex + 1}-api-contract.log`
+    expect(result.stages[checkIndex]).toMatchObject({ status: "fail", reason: expect.stringContaining(logPath) })
+    expect(await readFile(join(dirname(result.summaryPath), logPath), "utf8")).toContain("synthetic check output")
     const report = result.stages.find((stage) => stage.kind === "scenario")!.reports[0]
     expect(JSON.parse(await readFile(join(root, report.reportPath), "utf8")).spec.rawStatus).toBe("pass")
     expect(await readFile(result.summaryHtmlPath, "utf8")).toContain("api-contract")
@@ -223,16 +227,55 @@ describe("integration runner", () => {
     expect(result.stages.find((stage) => stage.kind === "scenario")?.status).toBe("not-run")
   })
 
-  it("keeps scenarios unrun when preparation times out", async () => {
+  it("retains bounded prepare output on timeout while keeping scenarios unrun", async () => {
     const root = await project()
+    const stdoutMarker = "synthetic prepare stdout"
+    const stderrMarker = "synthetic prepare stderr"
+    await update(root, (suite) => {
+      suite.prepare.args = ["-e", `process.stdout.write('${stdoutMarker}\\n' + 'x'.repeat(50_000) + 'discard-this-tail'); console.error('${stderrMarker}'); setInterval(() => {}, 1000)`]
+      suite.prepare.timeoutMs = 1500
+    })
     const invoke = vi.fn(evaluate)
-    const command = vi.fn(async () => ({ exitCode: null, stdout: "", stderr: "" }))
-    const result = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, { ...dependencies, evaluate: invoke, command })
+    const result = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, { ...dependencies, evaluate: invoke })
     expect(result.exitCode).toBe(2)
-    expect(result.stages.find((stage) => stage.kind === "prepare")).toMatchObject({ status: "inconclusive" })
+    const prepare = result.stages.find((stage) => stage.kind === "prepare")!
+    expect(prepare).toMatchObject({ status: "inconclusive", reason: expect.stringContaining("Command timed out") })
+    expect(prepare.durationMs).toBeGreaterThan(0)
     expect(result.stages.find((stage) => stage.kind === "scenario")).toMatchObject({ status: "not-run" })
-    expect(command).toHaveBeenCalledOnce()
     expect(invoke).not.toHaveBeenCalled()
+    const logPath = `command-logs/${result.stages.indexOf(prepare) + 1}-prepare.log`
+    const path = join(dirname(result.summaryPath), logPath)
+    const log = await readFile(path, "utf8")
+    expect(prepare.reason).toContain(logPath)
+    expect(log).toContain(stdoutMarker)
+    expect(log).toContain(stderrMarker)
+    expect(log).toContain("[output truncated]")
+    expect(log).not.toContain("discard-this-tail")
+    if (process.platform !== "win32") expect((await stat(path)).mode & 0o077).toBe(0)
+    for (const reportPath of [result.summaryPath, result.summaryHtmlPath]) {
+      const report = await readFile(reportPath, "utf8")
+      expect(report).not.toContain(stdoutMarker)
+      expect(report).not.toContain(stderrMarker)
+    }
+  })
+
+  it("withholds the log when its directory is a symlink and preserves the stage outcome", async () => {
+    const root = await project()
+    const outside = join(root, "outside-run")
+    await mkdir(outside)
+    const result = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, { ...dependencies,
+      command: async (_binary, _args, context) => {
+        const { integrationDirectory } = JSON.parse(context.input!)
+        await symlink(outside, join(integrationDirectory, "command-logs"), "junction")
+        return { exitCode: 1, stdout: "", stderr: "synthetic prepare output" }
+      },
+    })
+    expect(result.exitCode).toBe(2)
+    expect(result.stages.find((stage) => stage.kind === "prepare")).toMatchObject({
+      status: "inconclusive", reason: "Command exited 1. Local command log could not be saved.",
+    })
+    expect(await readdir(outside)).toEqual([])
+    expect(await readFile(result.summaryPath, "utf8")).not.toContain("synthetic prepare output")
   })
 
   it.each(["empty", "foreign", "missing-variant", "missing-html", "contradiction", "corrupt-json"])("rejects %s evidence", async (defect) => {
