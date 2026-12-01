@@ -50,7 +50,7 @@
   ],
   "scripts": {
     "build": "tsup",
-    "check": "bun run schema:check && bun run docs:check && bun run test && bun run lint && bun run typecheck && bun run build && bun run verify:dist",
+    "check": "bun run docs:check && bun run test && bun run lint && bun run typecheck && bun run prepack",
     "design:audit": "bun scripts/audit-design-tokens.ts",
     "design:check": "bun src/design-adapters/check-entry.ts",
     "design:import": "bun src/design-adapters/entry.ts",

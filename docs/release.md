@@ -59,9 +59,10 @@ Run every gate from a clean source snapshot. Record actual commands, environment
 ### Contract gate
 
 ```bash
-bun run schema:check
 bun run test
 ```
+
+The full test suite includes generated-schema drift checks.
 
 Additionally:
 

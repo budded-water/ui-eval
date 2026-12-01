@@ -68,8 +68,11 @@ Keep internal dependencies directed toward contracts and narrow interfaces. Do n
 | `bun run lint` | Run ESLint. |
 | `bun run typecheck` | Run TypeScript without emitting files. |
 | `bun run build` | Build ESM library and CLI artifacts with tsup. |
-| `bun run check` | Check schemas and generated docs, run unit tests, lint and typecheck, build, and verify the direct and symlinked dist CLI. |
+| `bun run check` | Check generated docs, run the unit suite including schema drift checks, lint and typecheck, then build and verify the direct and symlinked dist CLI via `prepack`. |
 | `bun run verify:integration` | Additional real-Chromium built-CLI check of a temporary prepared Web candidate; requires a clean engine checkout and current build. |
+
+The CI packaging dry run uses the output verified by `bun run check`.
+It enumerates the package with `npm pack --dry-run --ignore-scripts`.
 
 `bun run check` does not replace the real-browser suite. Changes to capture, browser routing, stabilization, auth state, evidence collection, or lifecycle require `bun run test:capture` as an additional gate.
 
@@ -201,14 +204,8 @@ Also check local Markdown links, capability wording, and forbidden project-speci
 ### Contracts, compiler, evaluator, policy, storage, report, or CLI
 
 ```bash
-bun run schema:check
-bun run test
-bun run lint
-bun run typecheck
-bun run build
+bun run check
 ```
-
-`bun run check` is the shorthand for this non-browser set.
 
 ### Browser/capture/lifecycle
 
