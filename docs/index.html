@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="be0c61e317364b259d572c990ebf3d6dde4c84d0a662645021086616a7d84202">
+  <meta name="source-sha256" content="bec86cf1371af6dc89e6541780b7775940870ee4a6ac9de5a164c2ff7c93bdc9">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: be0c61e317364b259d572c990ebf3d6dde4c84d0a662645021086616a7d84202</footer>
+        <footer>Source set SHA-256: bec86cf1371af6dc89e6541780b7775940870ee4a6ac9de5a164c2ff7c93bdc9</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -3347,10 +3347,13 @@ docs/                    Markdown source documentation
 <td><code>bun run check</code></td>
 <td>Check generated docs, run the unit suite including schema drift checks, lint and typecheck, then build and verify the direct and symlinked dist CLI via <code>prepack</code>.</td>
 </tr>
+<tr>
+<td><code>bun run verify:integration</code></td>
+<td>Additional real-Chromium built-CLI check of a temporary prepared Web candidate; requires a clean engine checkout and current build.</td>
+</tr>
 </tbody></table>
 <p>The CI packaging dry run uses the output verified by <code>bun run check</code>.
-It enumerates the package with <code>npm pack --dry-run --ignore-scripts</code>.
-| <code>bun run verify:integration</code> | Additional real-Chromium built-CLI check of a temporary prepared Web candidate; requires a clean engine checkout and current build. |</p>
+It enumerates the package with <code>npm pack --dry-run --ignore-scripts</code>.</p>
 <p><code>bun run check</code> does not replace the real-browser suite. Changes to capture, browser routing, stabilization, auth state, evidence collection, or lifecycle require <code>bun run test:capture</code> as an additional gate.</p>
 <p>The capture suite executes test files serially to reduce competition between
 owned Chromium processes during bounded lifecycle checks. This preserves all

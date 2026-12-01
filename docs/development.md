@@ -69,10 +69,10 @@ Keep internal dependencies directed toward contracts and narrow interfaces. Do n
 | `bun run typecheck` | Run TypeScript without emitting files. |
 | `bun run build` | Build ESM library and CLI artifacts with tsup. |
 | `bun run check` | Check generated docs, run the unit suite including schema drift checks, lint and typecheck, then build and verify the direct and symlinked dist CLI via `prepack`. |
+| `bun run verify:integration` | Additional real-Chromium built-CLI check of a temporary prepared Web candidate; requires a clean engine checkout and current build. |
 
 The CI packaging dry run uses the output verified by `bun run check`.
 It enumerates the package with `npm pack --dry-run --ignore-scripts`.
-| `bun run verify:integration` | Additional real-Chromium built-CLI check of a temporary prepared Web candidate; requires a clean engine checkout and current build. |
 
 `bun run check` does not replace the real-browser suite. Changes to capture, browser routing, stabilization, auth state, evidence collection, or lifecycle require `bun run test:capture` as an additional gate.
 
