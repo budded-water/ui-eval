@@ -68,7 +68,9 @@ A contract change must update all of these as applicable:
 - valid/invalid/round-trip/compatibility fixtures;
 - documentation and `CHANGELOG.md`.
 
-Regenerate schemas through `bun run schema:generate`; never hand-edit generated JSON. Run `bun run schema:check` before review.
+Regenerate schemas through `bun run schema:generate`. The full `bun run check`
+suite includes schema drift verification. Use `bun run schema:check` for a
+focused check during schema work.
 
 Breaking wire, evaluator, exit-code, or on-disk storage semantics require an explicit compatibility decision and migration plan. Do not hide a breaking change behind a package patch.
 

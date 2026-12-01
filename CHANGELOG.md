@@ -8,6 +8,9 @@ The source repository is public, but the project has no package release or confi
 
 ### Changed
 
+- The full check runs schema drift verification in the unit suite. The CI
+  packaging dry run reuses the build verified by that check.
+
 - Generated Web scenarios and the basic example navigate to their entrypoint once.
   Evidence alias materialization releases cached artifact bytes after their last use.
 
