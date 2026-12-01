@@ -71,6 +71,14 @@ prepare, checks or concurrent edits invalidate acceptance. Timings cover prepare
 each check/scenario and verification. Scenario timing combines capture, evaluation
 and report validation, not separately measured subphases.
 
+When prepare or a check fails or times out with captured output, look for
+`command-logs/<stage-number>-<stage-id>.log` next to the summaries. Stage numbers
+follow the order in `summary.json`. The stage reason identifies the saved log
+or reports a write failure. The file uses the command runner's existing output
+limit and keeps stdout and stderr separate. These local files can contain
+sensitive data. Exclude `command-logs/` when sharing reports or uploading
+artifacts. Status and acceptance depend on the command result.
+
 Web suites may declare `executionProfile`, `browserChannel`, scenario `policy`
 and `reference`. Raw visual review stays `needs-review`; this command does not
 apply Agent visual ceilings or waive review. Remote deployment/fixture rules

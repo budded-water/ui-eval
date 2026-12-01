@@ -65,10 +65,17 @@ try {
   assert.match(await readFile(agent.summaryHtmlPath, "utf8"), /accepted/i)
   const suitePath = resolve(root, "ui-eval/integrations/smoke.json")
   const suite = JSON.parse(await readFile(suitePath, "utf8"))
-  suite.checks.push({ id: "injected-defect", phase: "after", dimension: "synthetic-contract", failureOutcome: "candidate", command: process.execPath, args: ["-e", "process.exit(1)"], timeoutMs: 10000 })
+  const diagnostic = "synthetic private command output"
+  suite.checks.push({ id: "injected-defect", phase: "after", dimension: "synthetic-contract", failureOutcome: "candidate", command: process.execPath,
+    args: ["-e", `console.error(${JSON.stringify(diagnostic)}); process.exitCode = 1`], timeoutMs: 10000 })
   await writeFile(suitePath, JSON.stringify(suite))
-  const failed = JSON.parse((await invoke(["integrate", "smoke", "--format", "json"], 1)).stdout)
+  const failedOutput = await invoke(["integrate", "smoke", "--format", "json"], 1)
+  assert.equal(failedOutput.stdout.includes(diagnostic) || failedOutput.stderr.includes(diagnostic), false)
+  const failed = JSON.parse(failedOutput.stdout)
   assert.equal(failed.exitCode, 1); assert.equal(failed.status, "fail")
+  const failedCheckNumber = failed.stages.findIndex((stage) => stage.id === "injected-defect") + 1
+  const log = await readFile(resolve(dirname(failed.summaryPath), `command-logs/${failedCheckNumber}-injected-defect.log`), "utf8")
+  assert.ok(log.includes(diagnostic))
   for (const report of failed.stages.find((stage) => stage.kind === "scenario").reports) {
     assert.equal(JSON.parse(await readFile(resolve(root, report.reportPath), "utf8")).spec.rawStatus, "pass")
   }

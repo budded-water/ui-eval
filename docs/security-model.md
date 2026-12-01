@@ -61,7 +61,13 @@ prepare/check argv as reviewed executable configuration. Executing source must
 match its own clean checkout and the project pin before and after evaluation;
 this does not attest ignored build files or dependencies. Candidate source is
 fingerprinted across the invocation and mutations invalidate acceptance. Command
-output is bounded and withheld from summaries. Owned-process cleanup and scenario
+output is bounded and withheld from summaries and progress output. Failed or
+timed-out prepare/check commands with captured output get a local diagnostic log
+under the originating run's `command-logs/` directory. Writes reject symlink
+ancestors and use owner-only file permissions on POSIX. Reports carry only a
+relative locator as text. The logs contain unredacted output and are outside
+the acceptance evidence, so exclude them from shared artifacts.
+Owned-process cleanup and scenario
 deadlines remain bounded; unsettled cleanup stops later checks/captures. Adapter
 results require canonical JSON, source/scenario binding, complete variants and
 regular HTML. Persisted capture/manifest/plan/policy bindings and referenced CAS
