@@ -5,9 +5,11 @@ import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { canonicalDigest } from "../contracts/canonical-json"
 import type { IntegrationSuite } from "./config"
-import { verifyIntegrationHandoff } from "./handoff"
+import { prepareIntegrationHandoff, verifyIntegrationHandoff } from "./handoff"
 import type { IntegrationResult, IntegrationStage } from "./model"
 import { MAX_INTEGRATION_SUMMARY_BYTES, writeIntegrationArtifacts } from "./report"
+import { integrationVerification } from "./verification"
+import type { VerificationPlan } from "../contracts/verification"
 
 const fileDigest = (bytes: Buffer) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`
 
@@ -91,12 +93,55 @@ describe("integration handoff verification", () => {
     }
   })
 
+  it("requires the verification plan selected before launch", async ({ onTestFinished }) => {
+    const fixtureResult = await fixture(onTestFinished)
+    const { projectRoot, suite, result, pin } = fixtureResult
+    suite.verificationPlan = "ui-eval/plan.json"
+    await mkdir(join(projectRoot, "ui-eval"))
+    const plan: VerificationPlan = {
+      kind: "VerificationPlan", apiVersion: "uieval.io/verification-v1alpha1",
+      id: "home-plan", projectId: suite.projectId, outcome: "Home is reachable",
+      plannedAt: new Date().toISOString(), planningContext: "Synthetic fixture",
+      requirements: [{ id: "home", category: "ui", rationale: "Smoke coverage", expectedOutcome: "Home opens",
+        level: "L4", environment: { platform: "web" }, selector: { kind: "scenario", id: "home" }, visualReview: false }],
+      omissions: [],
+    }
+    await writeFile(join(projectRoot, suite.verificationPlan), JSON.stringify(plan))
+    const expected = { ...await prepareIntegrationHandoff({ projectRoot, suite, pin }), exitCode: 2 }
+    result.suiteDigest = canonicalDigest(suite)
+    result.startedAt = new Date(expected.startedAt).toISOString()
+    await writeIntegrationArtifacts(result, projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/verification plan/)
+    result.verification = integrationVerification(suite, result, { ...plan, outcome: "Changed before the engine loaded it" })
+    await writeIntegrationArtifacts(result, projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/verification plan/)
+    result.verification = integrationVerification(suite, result, plan)
+    await writeIntegrationArtifacts(result, projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).resolves.toMatchObject({ result })
+  })
+
+  it("rejects claimed recovery when the native suite cannot replay the scenario", async ({ onTestFinished }) => {
+    const expected = await fixture(onTestFinished, "native-pilot")
+    const result = expected.result
+    const stage = result.stages.find(({ id }) => id === "home")!
+    stage.status = "pass"
+    stage.reusedFrom = "previous"
+    stage.reports = [{ executionId: "capture", variantKey: "ios-simulator", status: "pass",
+      reportPath: ".ui-eval/native-runs/capture/report.json", htmlPath: ".ui-eval/native-runs/capture/report.html",
+      reportDigest: `sha256:${"a".repeat(64)}`, htmlDigest: `sha256:${"b".repeat(64)}`, capabilities: [] }]
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
+  })
+
   it("rejects missing, oversized and contradictory reports", async ({ onTestFinished }) => {
     const expected = await fixture(onTestFinished)
     const { summaryPath, summaryHtmlPath } = expected.result
     await writeFile(summaryHtmlPath, "<html>Unrelated report</html>")
     await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/HTML/)
     await writeIntegrationArtifacts(expected.result, expected.projectRoot)
+    const json = await readFile(summaryPath, "utf8")
+    await writeFile(summaryPath, json.replace("{\n", '{\n  "status": "fail",\n'))
+    await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/JSON/)
     await writeFile(summaryPath, JSON.stringify({ ...expected.result, durationMs: 456 }))
     await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/JSON/)
     await writeFile(summaryPath, Buffer.alloc(MAX_INTEGRATION_SUMMARY_BYTES + 1))

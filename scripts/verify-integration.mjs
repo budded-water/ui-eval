@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 import { createServer } from "node:net"
 import assert from "node:assert/strict"
 import { setTimeout as delay } from "node:timers/promises"
-import { verifyIntegrationHandoff } from "../dist/index.js"
+import { prepareIntegrationHandoff, verifyIntegrationHandoff } from "../dist/index.js"
 
 const exec = promisify(execFile)
 const engine = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -54,9 +54,9 @@ try {
   const suitePath = resolve(root, "ui-eval/integrations/smoke.json")
   const suite = JSON.parse(await readFile(suitePath, "utf8"))
   const pin = JSON.parse(await readFile(resolve(root, "ui-eval/engine.json"), "utf8"))
-  const startedAt = Date.now()
+  const expectedHandoff = await prepareIntegrationHandoff({ projectRoot: root, suite, pin })
   const passed = JSON.parse((await invoke(["integrate", "smoke", "--format", "json"], 0)).stdout)
-  const handoff = await verifyIntegrationHandoff(passed, { projectRoot: root, suite, pin, exitCode: 0, startedAt })
+  const handoff = await verifyIntegrationHandoff(passed, { ...expectedHandoff, exitCode: 0 })
   assert.equal(handoff.result.status, "pass")
   assert.equal(passed.verification.assessment.conclusions.ui, "pass")
   assert.equal(passed.verification.assessment.conclusions.release, "not-assessed")

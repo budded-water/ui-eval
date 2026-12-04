@@ -247,17 +247,19 @@ and rerun the declared suite plus required project checks.
 
 ### Verify a consumer's report handoff
 
-The pinned library exports `verifyIntegrationHandoff(result, expected)` for a
-consumer that observed the result and exit of its engine invocation. Before
-launch, capture the reviewed `suite`, expected engine `pin`, `projectRoot`,
-and `startedAt` as wall-clock milliseconds. Include the selected `deviceId`
-for native integration. After the process exits, supply its numeric
-`exitCode` with those expectations. Pass the parsed result, or the parsed
+Before launching a verified pinned engine, call
+`prepareIntegrationHandoff({ projectRoot, suite, pin, deviceId, resume })` with
+reviewed inputs. `deviceId` applies to native integration and `resume` applies
+to an explicit resume invocation. Preparation snapshots the suite, pin, plan
+digest and invocation start time. After the process exits, call
+`verifyIntegrationHandoff(result, { ...prepared, exitCode })` with the observed
+numeric exit. Supply the parsed result, or the parsed
 `partialIntegration` from a verified interruption envelope. A pre-run error
 envelope has no handoff to verify.
 
-The verifier checks the invocation and all mandatory stages, including stages
-recorded as unrun. It accepts the canonical UTF-8 JSON/HTML pair at the
+The verifier checks the invocation, plan and replay scope and all mandatory
+stages, including stages recorded as unrun. It accepts the exact UTF-8 JSON
+serialization and canonical HTML at the
 engine-owned paths. Publication and verification limit each file to 16 MiB.
 An oversized pair cannot be published as a completed handoff. The verifier returns the
 validated `result` and the `jsonDigest` and `htmlDigest` of the observed bytes.
