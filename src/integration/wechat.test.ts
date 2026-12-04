@@ -74,23 +74,28 @@ describe("WeChat integration capabilities", () => {
     const listeners = new Map<CliSignal, () => void>()
     const forceExit = vi.fn()
     const schedule = vi.fn(() => () => {})
-    const output: string[] = []
-    const pending = runCliProcess(["wechat-pilot", "evaluate", "login", "--driver", driverPath], {
-      cwd: root, stdout: (line) => output.push(line), stderr: (line) => output.push(line),
+    const stdout: string[] = []
+    const stderr: string[] = []
+    const pending = runCliProcess(["wechat-pilot", "evaluate", "login", "--driver", driverPath, "--format", "json"], {
+      cwd: root, stdout: (line) => stdout.push(line), stderr: (line) => stderr.push(line),
     }, {}, { runtime: {
       addSignalListener: (signal, listener) => { listeners.set(signal, listener) },
       removeSignalListener: (signal) => { listeners.delete(signal) },
       forceExit, schedule,
     } })
+    let interruptedAt = 0
     try {
       await vi.waitFor(async () => {
-        expect(output).toEqual([])
+        expect([...stdout, ...stderr]).toEqual([])
         expect(await readFile(join(root, "refresh-requested"), "utf8")).toBe("yes")
       }, { timeout: 3000 })
     } finally {
+      interruptedAt = performance.now()
       listeners.get("SIGINT")?.()
     }
     await expect(pending).resolves.toBe(130)
+    expect(performance.now() - interruptedAt).toBeLessThan(4_500)
+    expect(JSON.parse(stdout.join(""))).toMatchObject({ error: { code: "INTERRUPTED", signal: "SIGINT" } })
     expect(schedule).toHaveBeenCalledWith(expect.any(Function), 35_000)
     expect(forceExit).not.toHaveBeenCalled()
     expect(await readFile(join(root, "staged"), "utf8")).toBe("yes")
