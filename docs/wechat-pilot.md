@@ -87,7 +87,8 @@ restart or storage evidence stops capture. Pending confirmation, cancellation,
 or a refresh that remains unconfirmed after the deadline leaves the runtime
 locked for recovery. The adapter has a separate, 30-second budget to restore
 declared storage and mocks. Integration checks for a retained lock before
-preparation and after-checks.
+preparation and each check. The `ui-eval/wechat.json` manifest must be readable
+before integration begins so the runner can locate the dedicated runtime.
 
 ## Diagnose before accepting
 

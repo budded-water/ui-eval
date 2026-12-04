@@ -135,6 +135,15 @@ describe("WeChat integration capabilities", () => {
     expect(command).not.toHaveBeenCalled()
     expect(retryDriver).not.toHaveBeenCalled()
     expect(await readFile(join(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "utf8")).toBe(executionId)
+
+    await rm(join(root, "ui-eval/wechat.json"))
+    const withoutManifest = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, {
+      source, command, verifyEngine: async () => {},
+      wechat: (options) => evaluateWechatPilot(options, { source, command: retryDriver }),
+    })
+    expect(withoutManifest.stages).toContainEqual(expect.objectContaining({ status: "inconclusive", cleanupSettled: false }))
+    expect(command).not.toHaveBeenCalled()
+    expect(retryDriver).not.toHaveBeenCalled()
   })
 
   it("checks again before after-checks when preparation left a runtime lock", async () => {
@@ -156,5 +165,25 @@ describe("WeChat integration capabilities", () => {
     expect(wechat).not.toHaveBeenCalled()
     expect(result.stages).toContainEqual(expect.objectContaining({ status: "inconclusive", cleanupSettled: false }))
     expect(result.stages.find((stage) => stage.id === "after")?.status).toBe("not-run")
+  })
+
+  it("rechecks runtime ownership between after-check commands", async () => {
+    const root = await fixture()
+    const suitePath = join(root, "ui-eval/integrations/smoke.json")
+    const suite = JSON.parse(await readFile(suitePath, "utf8"))
+    suite.checks = ["first", "second"].map((id) => ({ id, phase: "after", dimension: "api", failureOutcome: "candidate", command: id, args: [], timeoutMs: 1000 }))
+    await writeFile(suitePath, JSON.stringify(suite))
+    const command = vi.fn(async () => {
+      await writeFile(join(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "another-run", { flag: "wx" })
+      return { exitCode: 0, stdout: "", stderr: "" }
+    })
+    const result = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, {
+      source, command, verifyEngine: async () => {},
+      wechat: (options) => evaluateWechatPilot(options, { source, command: driver() }),
+    })
+    expect(result.exitCode).toBe(2)
+    expect(command).toHaveBeenCalledTimes(1)
+    expect(result.stages.find((stage) => stage.id === "first")?.status).toBe("pass")
+    expect(result.stages.find((stage) => stage.id === "second")?.status).toBe("not-run")
   })
 })

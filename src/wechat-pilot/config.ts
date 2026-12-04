@@ -74,10 +74,14 @@ export async function assertWechatRuntimeUnlocked(root: string): Promise<void> {
   try {
     const input = await json(root, "ui-eval/wechat.json")
     if (!Value.Check(WechatPilotProjectSchema, input)) throw new Error("Invalid WeChat pilot project")
-    const runtime = await containedPath(root, input.runtimeProject)
-    await lstat(resolve(runtime, WECHAT_RUNTIME_LOCK))
+    try {
+      const runtime = await containedPath(root, input.runtimeProject)
+      await lstat(resolve(runtime, WECHAT_RUNTIME_LOCK))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return
+      throw error
+    }
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return
     throw new IncompleteCleanupError("Could not establish that the WeChat runtime is unlocked", { cause: error })
   }
   throw new IncompleteCleanupError("WeChat runtime already has a lock; inspect the existing runtime before retrying")
