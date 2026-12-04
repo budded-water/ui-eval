@@ -82,7 +82,7 @@ function fakeDriver(options: { text?: unknown; corrupt?: boolean; dimensions?: b
 }
 
 describe("WeChat pilot acceptance", () => {
-  it.each(["unchanged", "no App yet", "recreated", "changed JSON", "invalid keys"])("checks one storage snapshot from the new App (%s)", async (launchState) => {
+  it.each(["unchanged", "no App yet", "recreated", "changed JSON", "invalid keys", "sparse keys"])("checks one storage snapshot from the new App (%s)", async (launchState) => {
     const root = await fixture(), driver = fakeDriver()
     const configuration = JSON.parse('{"__proto__":{"fixture":true}}')
     const storage = [...scenario.storage, { key: "previous-viewer" }, { key: "initial-cache" }, { key: "configuration", value: configuration }, { key: "signed-zero", value: "TEST_SIGNED_ZERO" }]
@@ -113,6 +113,7 @@ describe("WeChat pilot acceptance", () => {
           getStorageInfoSync: () => {
             lifecycle.push("keys")
             const keys = [...driver.storage.keys()]
+            if (launchState === "sparse keys") keys.length += 1
             return { keys: launchState === "invalid keys" ? [...keys, null] : keys }
           },
           getStorageSync: (key: string) => { lifecycle.push(`read:${key}`); return driver.storage.get(key) },
@@ -137,7 +138,7 @@ describe("WeChat pilot acceptance", () => {
     const matching = launchState === "unchanged" || launchState === "no App yet"
     expect(lifecycle).toEqual([
       "probe", "refresh", "probe", "probe", "keys",
-      ...(launchState === "invalid keys" ? [] : ["read:pilot-market", ...(launchState === "recreated" ? ["read:previous-viewer"] : []), "read:configuration", "read:signed-zero"]),
+      ...(["invalid keys", "sparse keys"].includes(launchState) ? [] : ["read:pilot-market", ...(launchState === "recreated" ? ["read:previous-viewer"] : []), "read:configuration", "read:signed-zero"]),
       ...(matching ? ["mock", "navigate"] : []),
     ])
     expect(result.status).toBe(matching ? "passed" : "inconclusive")
@@ -180,7 +181,7 @@ describe("WeChat pilot acceptance", () => {
     }
     try {
       const run = evaluateWechatPilot({ projectRoot: root, scenario: "login", signal: controller.signal }, { source, command })
-      if (failure === "cancelled") await expect(run).rejects.toThrow("stopped before late launch")
+      if (failure === "cancelled") await expect(run).rejects.toMatchObject({ name: "IncompleteCleanupError", cause: { message: "stopped before late launch" } })
       else await expect(run).resolves.toMatchObject({ result: { status: "inconclusive" } })
     } finally {
       clock?.mockRestore()
@@ -201,7 +202,7 @@ describe("WeChat pilot acceptance", () => {
     expect(driver.calls).toEqual([])
   })
 
-  it("stops before navigation when the requested simulator refresh needs authorization", async () => {
+  it.each([0, null])("preserves pending refresh authorization and the runtime lock (command exit: %s)", async (exitCode) => {
     const root = await fixture(), driver = fakeDriver()
     await writeFile(resolve(root, "ui-eval/login.json"), JSON.stringify({ ...scenario, restartAppAfterStorage: ["pilot-market"] }))
     const called: string[] = []
@@ -211,11 +212,12 @@ describe("WeChat pilot acceptance", () => {
       if (tool !== "simulator_refresh" && tool !== "automation_evaluate") return driver.command(binary, args, options)
       const result = tool === "simulator_refresh" ? { status: "pending", taskId: "refresh-authorization" }
         : { success: true, result: { result: true } }
-      return Promise.resolve({ exitCode: 0, stderr: "", stdout: JSON.stringify({ ok: true, tool, clientName: args[1], result }) })
+      return Promise.resolve({ exitCode: tool === "simulator_refresh" ? exitCode : 0, stderr: "", stdout: JSON.stringify({ ok: true, tool, clientName: args[1], result }) })
     }
-    const { result } = await evaluateWechatPilot({ projectRoot: root, scenario: "login" }, { source, command })
+    const { result, reportPath } = await evaluateWechatPilot({ projectRoot: root, scenario: "login" }, { source, command })
     expect(result.status).toBe("inconclusive")
     expect(result.pendingTaskId).toBe("refresh-authorization")
+    expect(JSON.parse(await readFile(reportPath, "utf8")).pendingTaskId).toBe("refresh-authorization")
     expect(result.cleanup).toBe("incomplete")
     expect(called.filter(tool => tool === "automation_evaluate")).toHaveLength(1)
     expect(called).not.toContain("automation_navigate")

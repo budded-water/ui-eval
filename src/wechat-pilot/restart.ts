@@ -24,7 +24,10 @@ export async function restartWechatApp(driver: WechatDriver, projectArgs: string
     var app = getApp();
     if (!app || app[${marker}] === true) return null;
     var present = wx.getStorageInfoSync().keys;
-    if (!Array.isArray(present) || !present.every(function (key) { return typeof key === "string"; })) return { storage: null };
+    if (!Array.isArray(present)) return { storage: null };
+    for (var i = 0; i < present.length; i++) {
+      if (!Object.prototype.hasOwnProperty.call(present, i) || typeof present[i] !== "string") return { storage: null };
+    }
     return { storage: ${JSON.stringify(keys)}.map(function (key) {
       return present.indexOf(key) === -1 ? { present: false } : { present: true, value: wx.getStorageSync(key) };
     }) };

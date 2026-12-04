@@ -22,17 +22,18 @@ export function decodeWechatResponse(stdout: string, exitCode: number | null, to
   let payload: Record<string, unknown>
   try { payload = record(JSON.parse(stdout)) } catch { throw new WechatDriverError("Invalid WeChat driver envelope", undefined, exitCode === 0 ? "invalid-envelope" : "command-failed") }
   if (payload.tool !== tool || payload.clientName !== client) throw new WechatDriverError("WeChat driver response is not bound to the requested command", undefined, "response-binding")
+  const result = payload.result
+  const metadata = result && typeof result === "object" && !Array.isArray(result) ? record(result) : undefined
+  if (payload.ok === true && metadata?.status === "pending" && (exitCode === 0 || (exitCode === null && tool === "simulator_refresh"))) {
+    const taskId = typeof metadata.taskId === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(metadata.taskId) ? metadata.taskId : undefined
+    throw new WechatDriverError("WeChat DevTools requires user authorization or confirmation", taskId, "authorization-pending")
+  }
   if (exitCode !== 0 || payload.ok !== true) {
     const code = payload.ok === false && payload.message === "timeout waiting for automator response" ? "automator-timeout" : "command-failed"
     throw new WechatDriverError("WeChat driver command failed or timed out", undefined, code)
   }
   if (!Object.hasOwn(payload, "result")) throw new WechatDriverError("Missing WeChat driver result")
-  const result = payload.result
-  if (result && typeof result === "object" && !Array.isArray(result)) {
-    const metadata = record(result)
-    if (metadata.status === "pending") throw new WechatDriverError("WeChat DevTools requires user authorization or confirmation", typeof metadata.taskId === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(metadata.taskId) ? metadata.taskId : undefined, "authorization-pending")
-    if (metadata.success === false) throw new WechatDriverError("WeChat driver did not establish success")
-  }
+  if (metadata?.success === false) throw new WechatDriverError("WeChat driver did not establish success")
   return result
 }
 export class WechatDriver {

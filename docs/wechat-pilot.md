@@ -85,7 +85,8 @@ official simulator refresh, and checks the new App generation and selected
 storage in the same runtime call before the scenario's mocks and steps. Missing
 restart or storage evidence stops capture. Pending confirmation, cancellation,
 or a refresh that remains unconfirmed after the deadline leaves the runtime
-locked for recovery. Cleanup still attempts to restore the staged storage.
+locked for recovery. Cleanup still attempts to restore the staged storage, and
+integration stops before after-checks while the refresh is unsettled.
 
 ## Diagnose before accepting
 

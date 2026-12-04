@@ -71,4 +71,48 @@ describe("WeChat integration capabilities", () => {
     expect(result.exitCode).toBe(2); expect(command).not.toHaveBeenCalled()
     expect(result.stages.find((stage) => stage.kind === "scenario")?.cleanupSettled).toBe(false)
   })
+  it("skips after-checks when a scenario deadline interrupts a dispatched simulator refresh", async () => {
+    const root = await fixture()
+    const command = vi.fn()
+    const suitePath = join(root, "ui-eval/integrations/smoke.json")
+    const suite = JSON.parse(await readFile(suitePath, "utf8"))
+    suite.scenarios[0].timeoutMs = 1000
+    suite.checks = [{ id: "after", phase: "after", dimension: "api", failureOutcome: "candidate", command: "node", args: [], timeoutMs: 1000 }]
+    await writeFile(suitePath, JSON.stringify(suite))
+    const scenarioPath = join(root, "ui-eval/login.json")
+    const scenario = JSON.parse(await readFile(scenarioPath, "utf8"))
+    scenario.storage = [{ key: "session", value: "synthetic" }]
+    scenario.restartAppAfterStorage = ["session"]
+    await writeFile(scenarioPath, JSON.stringify(scenario))
+
+    const base = driver()
+    let refreshDispatched = false
+    let storageRestored = false
+    const adapterCommand: CommandRunner = (binary, args, options) => {
+      const tool = args[2]
+      if (tool === "simulator_refresh") {
+        refreshDispatched = true
+        const signal = options.signal!
+        return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }))
+      }
+      if (args.includes("removeStorageSync")) storageRestored = true
+      const result = tool === "automation_evaluate" ? { success: true, result: { result: true } }
+        : args.includes("getStorageInfoSync") ? { success: true, result: { keys: [] } } : undefined
+      if (!result) return base(binary, args, options)
+      return Promise.resolve({ exitCode: 0, stdout: JSON.stringify({ ok: true, tool, clientName: args[1], result }), stderr: "" })
+    }
+    const result = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, {
+      source, command, verifyEngine: async () => {},
+      wechat: (options) => evaluateWechatPilot(options, { source, command: adapterCommand }),
+    })
+
+    expect(refreshDispatched).toBe(true)
+    expect(storageRestored).toBe(true)
+    expect(result.exitCode).toBe(2)
+    expect(command).not.toHaveBeenCalled()
+    expect(result.stages.find((stage) => stage.kind === "scenario")?.cleanupSettled).toBe(false)
+    const executionId = await readFile(join(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "utf8")
+    const report = JSON.parse(await readFile(join(root, ".ui-eval/wechat-runs", executionId, "report.json"), "utf8"))
+    expect(report).toMatchObject({ status: "inconclusive", cleanup: "incomplete", screenshots: [] })
+  })
 })

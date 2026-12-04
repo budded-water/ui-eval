@@ -2,8 +2,8 @@
 export class IncompleteCleanupError extends Error {
   readonly code = "OWNED_RESOURCE_CLEANUP_INCOMPLETE"
 
-  constructor(message: string) {
-    super(message)
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options)
     this.name = "IncompleteCleanupError"
   }
 }

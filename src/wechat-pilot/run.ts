@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { rm, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { canonicalDigest } from "../contracts/canonical-json"
-import { hasIncompleteCleanup } from "../runtime/cleanup"
+import { hasIncompleteCleanup, IncompleteCleanupError } from "../runtime/cleanup"
 import { collectSourceRevision } from "../orchestrator/identity"
 import { containedPath, loadWechatProject, loadWechatScenario, type WechatPilotScenario } from "./config"
 import { record, WechatDriver, WechatDriverError, type CommandRunner } from "./driver"
@@ -230,7 +230,12 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
     driver: [...driver.timings.values()], identityBeforeMs,
     identityAfterMs: Math.round(performance.now() - afterIdentityStarted), totalMs: Math.round(performance.now() - started),
   }
-  await writeWechatReport(directory, result)
-  options.signal?.throwIfAborted()
+  try {
+    await writeWechatReport(directory, result)
+    options.signal?.throwIfAborted()
+  } catch (error) {
+    if (result.cleanup === "incomplete") throw new IncompleteCleanupError("WeChat runtime cleanup is incomplete", { cause: error })
+    throw error
+  }
   return { result, reportPath: resolve(directory, "report.json"), htmlPath: resolve(directory, "report.html") }
 }
