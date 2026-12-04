@@ -45,7 +45,8 @@ function verifyRecoveryScope(result: IntegrationResult, expected: IntegrationHan
   const recoveryStarted = result.stages.some((stage) => stage.kind === "check" &&
     stage.id === "recovery-context-before" && stage.status === "pass")
   if ((!suite.recovery && (resume || result.resumedFrom || result.recoveryContextDigest)) ||
-    ((result.resumedFrom || recoveryStarted) && result.resumedFrom !== resume)) {
+    ((result.resumedFrom || recoveryStarted) && result.resumedFrom !== resume) ||
+    (result.resumedFrom && !result.recoveryContextDigest)) {
     throw new Error("Integration handoff contains unexpected recovery context")
   }
   const scenarios = new Map(suite.scenarios.map((scenario) => [scenario.id, scenario]))
@@ -57,6 +58,7 @@ function verifyRecoveryScope(result: IntegrationResult, expected: IntegrationHan
     if ((stage.reusedFrom &&
       (!mayReplay || !result.recoveryContextDigest || stage.reusedFrom !== result.resumedFrom)) ||
       (stage.attempts && (!suite.recovery || invalidRetry ||
+        (stage.attempts.length > 1 && !result.recoveryContextDigest) ||
         stage.attempts.length > (mayReplay ? suite.recovery.maxAttempts : 1)))) {
       throw new Error("Integration handoff contains unauthorized scenario recovery")
     }
@@ -101,6 +103,16 @@ export async function verifyIntegrationHandoff(
   }
   if (canonicalDigest(input.stages.map(stageIdentity)) !== canonicalDigest(createIntegrationStages(suite).all.map(stageIdentity))) {
     throw new Error("Integration handoff differs from the suite's mandatory stages")
+  }
+  for (const stage of input.stages) {
+    if (stage.kind === "source" && stage.status === "pass" && (!input.source || !input.sourceDigest)) {
+      throw new Error("Integration handoff lacks the verified source provenance")
+    }
+    if (stage.kind === "scenario") continue
+    if (stage.status === "needs-review" || (stage.status === "fail" &&
+      !(stage.kind === "check" && suite.checks.some((check) => check.id === stage.id && check.failureOutcome === "candidate")))) {
+      throw new Error("Integration handoff contradicts the suite's stage failure classifications")
+    }
   }
   if (Boolean(suite.verificationPlan) !== Boolean(expected.verificationPlanDigest) ||
     input.verification?.assessment.planDigest !== expected.verificationPlanDigest) {

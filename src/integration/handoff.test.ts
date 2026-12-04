@@ -93,6 +93,19 @@ describe("integration handoff verification", () => {
     }
   })
 
+  it("rejects successful source stages without provenance and misclassified command failures", async ({ onTestFinished }) => {
+    const expected = await fixture(onTestFinished)
+    const { result } = expected
+    const sourceStage = result.stages.find(({ id }) => id === "source-before")!
+    sourceStage.status = "pass"
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/source provenance/)
+    sourceStage.status = "not-run"
+    result.stages.find(({ id }) => id === "check-fixture")!.status = "fail"
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/failure classifications/)
+  })
+
   it("requires the plan selected before launch and the reviewed command evidence level", async ({ onTestFinished }) => {
     const fixtureResult = await fixture(onTestFinished)
     const { projectRoot, suite, result, pin } = fixtureResult
@@ -139,7 +152,7 @@ describe("integration handoff verification", () => {
     await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
   })
 
-  it("rejects a native retry after an earlier attempt without adapter evidence", async ({ onTestFinished }) => {
+  it("requires a recovery witness and an inconclusive adapter report before a native retry", async ({ onTestFinished }) => {
     const expected = await fixture(onTestFinished, "native-pilot")
     const { result, suite } = expected
     suite.recovery = { maxAttempts: 2, context: { command: "node", args: [], timeoutMs: 1000 } }
@@ -158,6 +171,14 @@ describe("integration handoff verification", () => {
       { status: "inconclusive", durationMs: 1, reason: "No adapter report was returned", reports: [] },
       { status: "inconclusive", durationMs: 1, reason: "Second attempt", reports: [] },
     ]
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
+    stage.attempts[0].reports = [{ executionId: "capture", variantKey: "ios-simulator", status: "inconclusive",
+      reportPath: ".ui-eval/native-runs/capture/report.json", htmlPath: ".ui-eval/native-runs/capture/report.html",
+      reportDigest: `sha256:${"a".repeat(64)}`, htmlDigest: `sha256:${"b".repeat(64)}`, capabilities: [] }]
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).resolves.toMatchObject({ result })
+    delete result.recoveryContextDigest
     await writeIntegrationArtifacts(result, expected.projectRoot)
     await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
   })
