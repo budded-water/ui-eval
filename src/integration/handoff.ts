@@ -42,9 +42,9 @@ export async function prepareIntegrationHandoff(
 
 function verifyRecoveryScope(result: IntegrationResult, expected: IntegrationHandoffScope): void {
   const { suite, resume } = expected
-  const recoveryStarted = result.stages.some((stage) => stage.kind === "check" &&
+  const recoveryStarted = suite.recovery && result.stages.some((stage) => stage.kind === "check" &&
     stage.id === "recovery-context-before" && stage.status === "pass")
-  const recoveryFinished = result.stages.some((stage) => stage.kind === "check" &&
+  const recoveryFinished = suite.recovery && result.stages.some((stage) => stage.kind === "check" &&
     stage.id === "recovery-context-after" && stage.status === "pass")
   if ((!suite.recovery && (resume || result.resumedFrom || result.recoveryContextDigest)) ||
     ((result.resumedFrom || recoveryStarted) && result.resumedFrom !== resume) ||

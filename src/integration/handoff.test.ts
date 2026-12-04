@@ -192,6 +192,18 @@ describe("integration handoff verification", () => {
     await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
   })
 
+  it.for(["recovery-context-before", "recovery-context-after"])("allows ordinary check %s in a suite without recovery", async (id, { onTestFinished }) => {
+    const expected = await fixture(onTestFinished)
+    const { result, suite } = expected
+    suite.checks[0].id = id
+    result.suiteDigest = canonicalDigest(suite)
+    const check = result.stages.find(({ kind }) => kind === "check")!
+    check.id = id
+    check.status = "pass"
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).resolves.toMatchObject({ result })
+  })
+
   it("rejects missing, oversized and contradictory reports", async ({ onTestFinished }) => {
     const expected = await fixture(onTestFinished)
     const { summaryPath, summaryHtmlPath } = expected.result
