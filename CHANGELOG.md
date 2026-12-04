@@ -24,6 +24,7 @@ The source repository is public, but the project has no package release or confi
 - The Agent blocks source-changing checks and missing or altered accepted evidence.
   Dimensions require every declared input and programmatic repair requires explicit opt-in.
 - WeChat assessment recognizes tracked verification plans with non-ASCII and literal path characters.
+- Canonical JSON preserves own `__proto__` properties when calculating evidence digests.
 
 ### Added
 

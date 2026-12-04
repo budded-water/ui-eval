@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="d67e2c05b51fd64e7e86eab71eb4754ee0a9d587adf1cc7114532c0c764f00ea">
+  <meta name="source-sha256" content="1090a75959e1285d6cb5d8b8b851d869c398225567901dd91f260e29412849d3">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: d67e2c05b51fd64e7e86eab71eb4754ee0a9d587adf1cc7114532c0c764f00ea</footer>
+        <footer>Source set SHA-256: 1090a75959e1285d6cb5d8b8b851d869c398225567901dd91f260e29412849d3</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -2481,12 +2481,11 @@ and values as JSON.</p>
 lifecycle to read its declared storage. List the declared storage keys that
 must retain their staged values or absence after launch. Startup may update
 other declared keys, such as caches. The adapter stages storage, requests an
-official simulator refresh, and checks a fresh App generation with a bounded
-in-memory marker. It reads the selected keys and values together before applying
-the scenario&#39;s mocks and running its steps. Missing restart or storage evidence
-stops capture. If a requested refresh may still complete after the bounded
-wait or cancellation, cleanup attempts to restore storage and retains the
-runtime lock for inspected recovery.</p>
+official simulator refresh, and checks the new App generation and selected
+storage in the same runtime call before the scenario&#39;s mocks and steps. Missing
+restart or storage evidence stops capture. Pending confirmation, cancellation,
+or a refresh that remains unconfirmed after the deadline leaves the runtime
+locked for recovery. Cleanup still attempts to restore the staged storage.</p>
 <h2>Diagnose before accepting</h2>
 <p><code>doctor</code> checks CLI readiness only. <code>probe</code> reads the current page and storage-key
 count from an already-open synthetic runtime. It uses the runtime lock and

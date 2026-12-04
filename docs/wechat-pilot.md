@@ -81,12 +81,11 @@ Use `restartAppAfterStorage: ["session"]` when a scenario needs the App's launch
 lifecycle to read its declared storage. List the declared storage keys that
 must retain their staged values or absence after launch. Startup may update
 other declared keys, such as caches. The adapter stages storage, requests an
-official simulator refresh, and checks a fresh App generation with a bounded
-in-memory marker. It reads the selected keys and values together before applying
-the scenario's mocks and running its steps. Missing restart or storage evidence
-stops capture. If a requested refresh may still complete after the bounded
-wait or cancellation, cleanup attempts to restore storage and retains the
-runtime lock for inspected recovery.
+official simulator refresh, and checks the new App generation and selected
+storage in the same runtime call before the scenario's mocks and steps. Missing
+restart or storage evidence stops capture. Pending confirmation, cancellation,
+or a refresh that remains unconfirmed after the deadline leaves the runtime
+locked for recovery. Cleanup still attempts to restore the staged storage.
 
 ## Diagnose before accepting
 

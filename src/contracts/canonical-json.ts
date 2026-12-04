@@ -108,13 +108,13 @@ export function excludeDigestFields(
       }
 
       assertWireObject(current)
-      const result: Record<string, unknown> = {}
+      const entries: Array<[string, unknown]> = []
       for (const key of Object.keys(current).sort()) {
         const childPointer = `${pointer}/${escapePointerToken(key)}`
         if (excludedNames.has(key) || excludedPaths.has(childPointer)) continue
-        result[key] = visit(current[key], childPointer)
+        entries.push([key, visit(current[key], childPointer)])
       }
-      return result
+      return Object.fromEntries(entries)
     } finally {
       ancestors.delete(current)
     }
