@@ -173,6 +173,10 @@ the pilot's own geolocation mock is restored. Failed restoration invalidates
 acceptance and retains the runtime lock for inspected recovery. Unresolved
 owned-process cleanup also quarantines the runtime. Private DevTools config
 overrides are rejected; compiled files must stay inside the dedicated runtime.
+The opt-in App restart uses fixed driver expressions with an ephemeral random
+marker and JSON-encoded storage keys. Restart readback compares one snapshot of
+selected keys and values. Storage values appear in neither executable code nor
+reports. An unsettled refresh retains the runtime lock.
 A per-runtime lock prevents overlapping pilot runs in that runtime;
 it does not exclude manual IDE actions or other automation clients.
 Raw driver logs and original storage values are not persisted in reports.

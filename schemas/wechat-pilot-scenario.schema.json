@@ -27,6 +27,17 @@
       "const": true,
       "type": "boolean"
     },
+    "restartAppAfterStorage": {
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "minLength": 1,
+        "maxLength": 128,
+        "type": "string"
+      }
+    },
     "storage": {
       "maxItems": 20,
       "type": "array",

@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto"
 import { rm, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { canonicalDigest } from "../contracts/canonical-json"
-import { hasIncompleteCleanup } from "../runtime/cleanup"
+import { hasIncompleteCleanup, IncompleteCleanupError } from "../runtime/cleanup"
 import { collectSourceRevision } from "../orchestrator/identity"
-import { containedPath, loadWechatProject, loadWechatScenario, type WechatPilotScenario } from "./config"
+import { containedPath, loadWechatProject, loadWechatScenario, WECHAT_RUNTIME_LOCK, type WechatPilotScenario } from "./config"
 import { record, WechatDriver, WechatDriverError, type CommandRunner } from "./driver"
 import { boundedFile, fingerprintRuntime, inspectWechatPng } from "./evidence"
 import { writeWechatReport, type WechatPilotResult } from "./report"
+import { restartWechatApp } from "./restart"
 
 export interface WechatOptions { projectRoot: string; driver?: string; signal?: AbortSignal }
 export interface WechatDependencies { command?: CommandRunner; source?: typeof collectSourceRevision }
@@ -58,8 +59,15 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
   const executionId = randomUUID()
   const directory = await containedPath(root, `.ui-eval/wechat-runs/${executionId}`, true)
   const runtime = await containedPath(root, project.runtimeProject)
-  const lockPath = resolve(runtime, ".ui-eval-pilot.lock")
-  await writeFile(lockPath, executionId, { flag: "wx", mode: 0o600 })
+  const lockPath = resolve(runtime, WECHAT_RUNTIME_LOCK)
+  try {
+    await writeFile(lockPath, executionId, { flag: "wx", mode: 0o600 })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new IncompleteCleanupError("WeChat runtime already has a lock; inspect the existing runtime before retrying", { cause: error })
+    }
+    throw error
+  }
   const driver = new WechatDriver(root, project, options.driver, deps.command, options.signal)
   const projectArgs = ["--project", runtime]
   const sourceDigest = canonicalDigest(before)
@@ -92,6 +100,11 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
     if (method === "getStorageSync" && (!Object.hasOwn(response, "result") || response.result === undefined)) throw new WechatDriverError("Missing original storage value evidence")
     return response.result
   }
+  const readStorageKeys = async () => {
+    const { keys } = record(await wx("getStorageInfoSync", []))
+    if (!Array.isArray(keys) || keys.some((key) => typeof key !== "string")) throw new WechatDriverError("Missing WeChat storage-key evidence")
+    return new Set<string>(keys)
+  }
   let currentStep = -1
   let stepStartedAt: number | undefined
   const finishStepTiming = () => {
@@ -108,9 +121,7 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
     options.signal?.throwIfAborted()
     if (!reuse) await driver.call("open_project_window", [...projectArgs, "--window-mode", "fullMode"])
     if (scenario.storage.length) {
-      const info = record(await wx("getStorageInfoSync", []))
-      if (!Array.isArray(info.keys) || info.keys.some((key) => typeof key !== "string")) throw new WechatDriverError("Missing WeChat storage-key evidence")
-      const keys = new Set(info.keys)
+      const keys = await readStorageKeys()
       if (scenario.batchStorage) {
         const present = scenario.storage.map(({ key }) => key).filter((key) => keys.has(key))
         const values = present.length > 1 ? await wx("batchGetStorageSync", [present])
@@ -129,6 +140,15 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
           if (Object.hasOwn(entry, "value")) await wx("setStorageSync", [entry.key, entry.value])
           else await wx("removeStorageSync", [entry.key])
         }
+      }
+    }
+    if (scenario.restartAppAfterStorage) {
+      const requiredAfterRestart = new Set(scenario.restartAppAfterStorage)
+      const selected = scenario.storage.filter(({ key }) => requiredAfterRestart.has(key))
+      const expected = selected.map((entry) => Object.hasOwn(entry, "value") ? { present: true, value: entry.value } : { present: false })
+      const observed = await restartWechatApp(driver, projectArgs, selected.map(({ key }) => key), options.signal)
+      if (canonicalDigest(observed) !== canonicalDigest(expected)) {
+        throw new WechatDriverError("Declared storage did not survive the WeChat App restart")
       }
     }
     for (const mock of scenario.mocks) {
@@ -180,7 +200,8 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
       result.reason = error.message
     } else {
       result.reason = "WeChat driver, state setup or required evidence was unavailable or invalid."
-      if (error instanceof WechatDriverError && error.pendingTaskId) result.pendingTaskId = error.pendingTaskId
+      const driverError = unresolvedProcess && error instanceof AggregateError ? error.cause : error
+      if (driverError instanceof WechatDriverError && driverError.pendingTaskId) result.pendingTaskId = driverError.pendingTaskId
     }
   } finally {
     finishStepTiming()
@@ -216,7 +237,12 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
     driver: [...driver.timings.values()], identityBeforeMs,
     identityAfterMs: Math.round(performance.now() - afterIdentityStarted), totalMs: Math.round(performance.now() - started),
   }
-  await writeWechatReport(directory, result)
-  options.signal?.throwIfAborted()
+  try {
+    await writeWechatReport(directory, result)
+    options.signal?.throwIfAborted()
+  } catch (error) {
+    if (result.cleanup === "incomplete") throw new IncompleteCleanupError("WeChat runtime cleanup is incomplete", { cause: error })
+    throw error
+  }
   return { result, reportPath: resolve(directory, "report.json"), htmlPath: resolve(directory, "report.html") }
 }

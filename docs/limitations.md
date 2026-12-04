@@ -316,6 +316,8 @@ Forward contracts such as `DesignContract`, `ScenarioManifest`, and app unions m
 The separate [WeChat DevTools pilot](wechat-pilot.md) observes declared
 interactions and PNG completeness only. It does not enable the Web geometry,
 crash, network, accessibility or design gates on mini programs.
+The optional restart gate observes a new App generation and the declared
+storage in DevTools. It does not verify phone lifecycle or backend sign-in.
 
 Do not describe the current implementation as:
 

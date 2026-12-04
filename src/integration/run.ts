@@ -5,9 +5,10 @@ import { canonicalDigest } from "../contracts/canonical-json"
 import { collectSourceRevision } from "../orchestrator/identity"
 import { evaluateScenario } from "../orchestrator/evaluate"
 import { evaluateWechatPilot } from "../wechat-pilot/run"
+import { assertWechatRuntimeUnlocked } from "../wechat-pilot/config"
 import { evaluateNativePilot } from "../native-pilot/run"
 import { runCommand } from "../runtime/command"
-import { hasIncompleteCleanup } from "../runtime/cleanup"
+import { hasIncompleteCleanup, WECHAT_CLEANUP_SETTLE_TIMEOUT_MS } from "../runtime/cleanup"
 import { withOwnedDeadline } from "../runtime/deadline"
 import { ensureContainedDirectory, atomicWriteFile } from "../storage-local/filesystem"
 import { loadEnginePin, loadIntegrationSuite, type IntegrationCommandSchema } from "./config"
@@ -124,6 +125,7 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
     } finally { entry.durationMs = performance.now() - start }
   }
   const command = async (entry: IntegrationStage, config: Static<typeof IntegrationCommandSchema>, failure: "candidate" | "infrastructure") => execute(entry, async () => {
+    if (suite.adapter === "wechat-pilot") await assertWechatRuntimeUnlocked(root)
     const output = await (deps.command ?? runCommand)(config.command, config.args, {
       cwd: root, timeoutMs: config.timeoutMs, signal: activeSignal,
       input: `${JSON.stringify({ apiVersion: result.apiVersion, projectId: suite.projectId, integrationDirectory: directory,
@@ -151,6 +153,7 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
       result.source = await (deps.source ?? collectSourceRevision)(root)
       result.sourceDigest = canonicalDigest(result.source)
       await verifyPlanSnapshot()
+      if (suite.adapter === "wechat-pilot") await assertWechatRuntimeUnlocked(root)
     })
     if (!stopped && prepare && suite.prepare) await command(prepare, suite.prepare, "infrastructure")
     try {
@@ -216,7 +219,8 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
               if (canonicalDigest(await verify()) !== canonicalDigest(validated)) throw new Error("Original adapter evidence changed after acceptance checks")
             }])
             return validated
-          }, config.timeoutMs, activeSignal, deps.cleanupTimeoutMs)
+          }, config.timeoutMs, activeSignal,
+          deps.cleanupTimeoutMs ?? (suite.adapter === "wechat-pilot" ? WECHAT_CLEANUP_SETTLE_TIMEOUT_MS : undefined))
           entry.reports = reports
           entry.status = statusForExit(integrationExitCode(reports.map((report) => ({ ...entry, status: report.status }))))
           entry.reason = "Derived from validated canonical adapter reports"

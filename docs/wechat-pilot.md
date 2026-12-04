@@ -28,7 +28,7 @@ configuration overrides are rejected. Missing action acknowledgements cannot
 pass. If process or state cleanup is incomplete, the runtime lock remains:
 inspect owned processes, close the pilot window and regenerate the dedicated
 runtime before removing its lock and retrying. Signal cleanup has a bounded
-25-second CLI budget, including the 15-second state-restoration budget.
+35-second CLI budget, including the 30-second state-restoration budget.
 
 Run from an authorized, pinned engine checkout:
 
@@ -76,6 +76,19 @@ Cleanup removes initially absent keys and restores previous values, including
 after a partially applied write. An unacknowledged restore invalidates the run
 and retains the runtime lock. The scenario continues to declare storage keys
 and values as JSON.
+
+Use `restartAppAfterStorage: ["session"]` when a scenario needs the App's launch
+lifecycle to read its declared storage. List the declared storage keys that
+must retain their staged values or absence after launch. Startup may update
+other declared keys, such as caches. The adapter stages storage, requests an
+official simulator refresh, and checks the new App generation and selected
+storage in the same runtime call before the scenario's mocks and steps. Missing
+restart or storage evidence stops capture. Pending confirmation, cancellation,
+or a refresh that remains unconfirmed after the deadline leaves the runtime
+locked for recovery. The adapter has a separate, 30-second budget to restore
+declared storage and mocks. Integration checks for a retained lock before
+preparation and each check. The `ui-eval/wechat.json` manifest must be readable
+before integration begins so the runner can locate the dedicated runtime.
 
 ## Diagnose before accepting
 

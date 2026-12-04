@@ -51,6 +51,14 @@ describe("canonical JSON", () => {
     )
   })
 
+  it("preserves own JSON properties that have inherited setters", () => {
+    const input = JSON.parse('{"storage":{"__proto__":{"fixture":true}}}')
+    const copy = excludeDigestFields(input) as typeof input
+    expect(Object.hasOwn(copy.storage, "__proto__")).toBe(true)
+    expect(canonicalJson(input)).toBe('{"storage":{"__proto__":{"fixture":true}}}')
+    expect(canonicalDigest(input)).not.toBe(canonicalDigest({ storage: {} }))
+  })
+
   it("supports exact JSON Pointer exclusions without mutating the input", () => {
     const input = {
       metadata: { createdAt: "today", specDigest: "self", id: "contract-1" },

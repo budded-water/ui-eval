@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { rm, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { Type, type Static } from "@sinclair/typebox"
-import { containedPath, loadWechatProject } from "./config"
+import { containedPath, loadWechatProject, WECHAT_RUNTIME_LOCK } from "./config"
 import { WechatDriver, record } from "./driver"
 import { WechatFailureSchema } from "./report"
 import { fingerprintRuntime } from "./evidence"
@@ -25,7 +25,7 @@ export type WechatProbeResult = Static<typeof WechatProbeResultSchema>
 export async function probeWechatPilot(options: WechatOptions, deps: WechatDependencies = {}): Promise<WechatProbeResult> {
   const project = await loadWechatProject(options.projectRoot)
   const runtime = await containedPath(options.projectRoot, project.runtimeProject)
-  const lock = resolve(runtime, ".ui-eval-pilot.lock")
+  const lock = resolve(runtime, WECHAT_RUNTIME_LOCK)
   const executionId = randomUUID()
   const directory = await containedPath(options.projectRoot, `.ui-eval/wechat-probes/${executionId}`, true)
   const path = resolve(directory, "arguments.json")

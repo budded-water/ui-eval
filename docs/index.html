@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="f7062d0573627e35eb8ffcdec6245ea16fa543d856e2a21627d9dc2aa90a1014">
+  <meta name="source-sha256" content="db2c987d6a8db158367a216d719f2d4b968dc9eb983fb281638cd27522866b30">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: f7062d0573627e35eb8ffcdec6245ea16fa543d856e2a21627d9dc2aa90a1014</footer>
+        <footer>Source set SHA-256: db2c987d6a8db158367a216d719f2d4b968dc9eb983fb281638cd27522866b30</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -1242,6 +1242,10 @@ the pilot&#39;s own geolocation mock is restored. Failed restoration invalidates
 acceptance and retains the runtime lock for inspected recovery. Unresolved
 owned-process cleanup also quarantines the runtime. Private DevTools config
 overrides are rejected; compiled files must stay inside the dedicated runtime.
+The opt-in App restart uses fixed driver expressions with an ephemeral random
+marker and JSON-encoded storage keys. Restart readback compares one snapshot of
+selected keys and values. Storage values appear in neither executable code nor
+reports. An unsettled refresh retains the runtime lock.
 A per-runtime lock prevents overlapping pilot runs in that runtime;
 it does not exclude manual IDE actions or other automation clients.
 Raw driver logs and original storage values are not persisted in reports.
@@ -2433,7 +2437,7 @@ configuration overrides are rejected. Missing action acknowledgements cannot
 pass. If process or state cleanup is incomplete, the runtime lock remains:
 inspect owned processes, close the pilot window and regenerate the dedicated
 runtime before removing its lock and retrying. Signal cleanup has a bounded
-25-second CLI budget, including the 15-second state-restoration budget.</p>
+35-second CLI budget, including the 30-second state-restoration budget.</p>
 <p>Run from an authorized, pinned engine checkout:</p>
 <pre><code class="language-sh">bun run ui-eval wechat-pilot doctor --project-root /path/to/candidate
 bun run ui-eval wechat-pilot probe --project-root /path/to/candidate
@@ -2473,6 +2477,18 @@ Cleanup removes initially absent keys and restores previous values, including
 after a partially applied write. An unacknowledged restore invalidates the run
 and retains the runtime lock. The scenario continues to declare storage keys
 and values as JSON.</p>
+<p>Use <code>restartAppAfterStorage: [&quot;session&quot;]</code> when a scenario needs the App&#39;s launch
+lifecycle to read its declared storage. List the declared storage keys that
+must retain their staged values or absence after launch. Startup may update
+other declared keys, such as caches. The adapter stages storage, requests an
+official simulator refresh, and checks the new App generation and selected
+storage in the same runtime call before the scenario&#39;s mocks and steps. Missing
+restart or storage evidence stops capture. Pending confirmation, cancellation,
+or a refresh that remains unconfirmed after the deadline leaves the runtime
+locked for recovery. The adapter has a separate, 30-second budget to restore
+declared storage and mocks. Integration checks for a retained lock before
+preparation and each check. The <code>ui-eval/wechat.json</code> manifest must be readable
+before integration begins so the runner can locate the dedicated runtime.</p>
 <h2>Diagnose before accepting</h2>
 <p><code>doctor</code> checks CLI readiness only. <code>probe</code> reads the current page and storage-key
 count from an already-open synthetic runtime. It uses the runtime lock and
@@ -3271,7 +3287,9 @@ cause a driver completion callback to run before the overdue timeout callback.</
 <h2>What not to claim</h2>
 <p>The separate <a href="wechat-pilot.md">WeChat DevTools pilot</a> observes declared
 interactions and PNG completeness only. It does not enable the Web geometry,
-crash, network, accessibility or design gates on mini programs.</p>
+crash, network, accessibility or design gates on mini programs.
+The optional restart gate observes a new App generation and the declared
+storage in DevTools. It does not verify phone lifecycle or backend sign-in.</p>
 <p>Do not describe the current implementation as:</p>
 <ul>
 <li>design-to-code validation;</li>

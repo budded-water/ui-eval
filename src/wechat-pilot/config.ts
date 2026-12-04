@@ -2,12 +2,16 @@ import { Type, type Static } from "@sinclair/typebox"
 import { Value } from "@sinclair/typebox/value"
 import { lstat, mkdir, readFile } from "node:fs/promises"
 import { isAbsolute, relative, resolve, sep } from "node:path"
+import { IncompleteCleanupError } from "../runtime/cleanup"
+
+export const WECHAT_RUNTIME_LOCK = ".ui-eval-pilot.lock"
 
 const strict = { additionalProperties: false }
 const id = Type.String({ pattern: "^[a-z][a-z0-9-]{0,79}$" })
 const text = Type.String({ minLength: 1, maxLength: 2048 })
 const selector = Type.String({ minLength: 1, maxLength: 512 })
 const path = Type.String({ minLength: 1, maxLength: 512, pattern: "^(?!/)(?!.*\\.\\.)" })
+const storageKey = Type.String({ minLength: 1, maxLength: 128 })
 const value = Type.Unknown()
 export const WechatPilotProjectSchema = Type.Object({
   apiVersion: Type.Literal("uieval.io/wechat-pilot-v1"),
@@ -33,7 +37,8 @@ export const WechatPilotScenarioSchema = Type.Object({
   kind: Type.Literal("WechatPilotScenario"),
   id,
   batchStorage: Type.Optional(Type.Literal(true)),
-  storage: Type.Array(Type.Object({ key: Type.String({ minLength: 1, maxLength: 128 }), value: Type.Optional(value) }, strict), { maxItems: 20 }),
+  restartAppAfterStorage: Type.Optional(Type.Array(storageKey, { minItems: 1, maxItems: 20, uniqueItems: true })),
+  storage: Type.Array(Type.Object({ key: storageKey, value: Type.Optional(value) }, strict), { maxItems: 20 }),
   mocks: Type.Array(Type.Object({ method: Type.Literal("getLocation"), result: Type.Object({ latitude: Type.Number(), longitude: Type.Number() }, strict) }, strict), { maxItems: 1 }),
   steps: Type.Array(WechatPilotStepSchema, { minItems: 3, maxItems: 100 }),
 }, strict)
@@ -63,6 +68,25 @@ async function json(root: string, name: string): Promise<unknown> {
   if (!stat.isFile() || stat.size > 1024 * 1024) throw new Error("Pilot input must be a bounded regular JSON file")
   return JSON.parse(await readFile(file, "utf8"))
 }
+
+/** Inspect the retained lock without requiring a complete compiled runtime. */
+export async function assertWechatRuntimeUnlocked(root: string): Promise<void> {
+  try {
+    const input = await json(root, "ui-eval/wechat.json")
+    if (!Value.Check(WechatPilotProjectSchema, input)) throw new Error("Invalid WeChat pilot project")
+    try {
+      const runtime = await containedPath(root, input.runtimeProject)
+      await lstat(resolve(runtime, WECHAT_RUNTIME_LOCK))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return
+      throw error
+    }
+  } catch (error) {
+    throw new IncompleteCleanupError("Could not establish that the WeChat runtime is unlocked", { cause: error })
+  }
+  throw new IncompleteCleanupError("WeChat runtime already has a lock; inspect the existing runtime before retrying")
+}
+
 export async function loadWechatProject(root: string): Promise<WechatPilotProject> {
   const input = await json(root, "ui-eval/wechat.json")
   if (!Value.Check(WechatPilotProjectSchema, input) || !Object.keys(input.scenarios).length) throw new Error("Invalid WeChat pilot project")
@@ -86,6 +110,7 @@ export async function loadWechatScenario(root: string, project: WechatPilotProje
   if (!Value.Check(WechatPilotScenarioSchema, input) || input.id !== name) throw new Error("Invalid WeChat pilot scenario")
   const keys = input.storage.map((entry) => entry.key)
   if (new Set(keys).size !== keys.length) throw new Error("Duplicate pilot storage key")
+  if (input.restartAppAfterStorage?.some(key => !keys.includes(key))) throw new Error("WeChat App restart keys must be declared in scenario storage")
   const shots = new Set<string>()
   let assertions = 0
   input.steps.forEach((step, index) => {
