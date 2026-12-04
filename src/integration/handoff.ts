@@ -3,13 +3,13 @@ import { constants } from "node:fs"
 import { open, realpath } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { canonicalDigest } from "../contracts/canonical-json"
-import { assertSafeSegment } from "../storage-local/filesystem"
+import { assertPathContained, assertSafeSegment } from "../storage-local/filesystem"
 import { containedPath } from "../wechat-pilot/config"
 import type { EnginePin, IntegrationSuite } from "./config"
 import { assertIntegrationResult, type IntegrationResult, type IntegrationStage } from "./model"
 import { MAX_INTEGRATION_SUMMARY_BYTES, renderIntegrationHtml, serializeIntegrationSummary } from "./report"
 import { createIntegrationStages } from "./stages"
-import { loadVerificationPlan } from "./verification"
+import { integrationVerification, loadVerificationPlan } from "./verification"
 
 const digest = (bytes: Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}` as const
 const stageIdentity = ({ id, kind, dimension }: IntegrationStage) => [id, kind, dimension ?? null]
@@ -52,9 +52,12 @@ function verifyRecoveryScope(result: IntegrationResult, expected: IntegrationHan
   for (const stage of result.stages) {
     if (stage.kind !== "scenario") continue
     const mayReplay = !!suite.recovery && scenarios.get(stage.id)?.replaySafe === true
+    const invalidRetry = stage.attempts?.slice(0, -1).some(({ reports }) =>
+      reports.length !== 1 || reports[0].status !== "inconclusive")
     if ((stage.reusedFrom &&
       (!mayReplay || !result.recoveryContextDigest || stage.reusedFrom !== result.resumedFrom)) ||
-      (stage.attempts && (!suite.recovery || stage.attempts.length > (mayReplay ? suite.recovery.maxAttempts : 1)))) {
+      (stage.attempts && (!suite.recovery || invalidRetry ||
+        stage.attempts.length > (mayReplay ? suite.recovery.maxAttempts : 1)))) {
       throw new Error("Integration handoff contains unauthorized scenario recovery")
     }
   }
@@ -65,9 +68,10 @@ async function readSummary(root: string, path: string): Promise<Buffer> {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const stat = await file.stat()
-    if (!stat.isFile() || stat.size === 0 || stat.size > MAX_INTEGRATION_SUMMARY_BYTES || await realpath(path) !== path) {
+    if (!stat.isFile() || stat.size === 0 || stat.size > MAX_INTEGRATION_SUMMARY_BYTES) {
       throw new Error("Integration summary must be a contained, bounded regular file")
     }
+    assertPathContained(root, await realpath(path))
     const buffer = Buffer.alloc(stat.size + 1)
     let offset = 0
     while (offset < buffer.length) {
@@ -101,6 +105,10 @@ export async function verifyIntegrationHandoff(
   if (Boolean(suite.verificationPlan) !== Boolean(expected.verificationPlanDigest) ||
     input.verification?.assessment.planDigest !== expected.verificationPlanDigest) {
     throw new Error("Integration handoff differs from the expected verification plan")
+  }
+  if (input.verification &&
+    canonicalDigest(integrationVerification(suite, input, input.verification.plan)) !== canonicalDigest(input.verification)) {
+    throw new Error("Integration handoff evidence differs from the reviewed suite")
   }
   verifyRecoveryScope(input, expected)
   const runStartedAt = Date.parse(input.startedAt)

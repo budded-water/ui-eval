@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -93,7 +93,7 @@ describe("integration handoff verification", () => {
     }
   })
 
-  it("requires the verification plan selected before launch", async ({ onTestFinished }) => {
+  it("requires the plan selected before launch and the reviewed command evidence level", async ({ onTestFinished }) => {
     const fixtureResult = await fixture(onTestFinished)
     const { projectRoot, suite, result, pin } = fixtureResult
     suite.verificationPlan = "ui-eval/plan.json"
@@ -115,6 +115,12 @@ describe("integration handoff verification", () => {
     result.verification = integrationVerification(suite, result, { ...plan, outcome: "Changed before the engine loaded it" })
     await writeIntegrationArtifacts(result, projectRoot)
     await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/verification plan/)
+    result.source = { repository: "https://example.invalid/candidate", commitSha: "c".repeat(40), dirtyTree: false }
+    result.sourceDigest = canonicalDigest(result.source)
+    const differentChecks = suite.checks.map((check) => ({ ...check, verificationLevel: "L3" as const }))
+    result.verification = integrationVerification({ ...suite, checks: differentChecks }, result, plan)
+    await writeIntegrationArtifacts(result, projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/reviewed suite/)
     result.verification = integrationVerification(suite, result, plan)
     await writeIntegrationArtifacts(result, projectRoot)
     await expect(verifyIntegrationHandoff(result, expected)).resolves.toMatchObject({ result })
@@ -129,6 +135,29 @@ describe("integration handoff verification", () => {
     stage.reports = [{ executionId: "capture", variantKey: "ios-simulator", status: "pass",
       reportPath: ".ui-eval/native-runs/capture/report.json", htmlPath: ".ui-eval/native-runs/capture/report.html",
       reportDigest: `sha256:${"a".repeat(64)}`, htmlDigest: `sha256:${"b".repeat(64)}`, capabilities: [] }]
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
+  })
+
+  it("rejects a native retry after an earlier attempt without adapter evidence", async ({ onTestFinished }) => {
+    const expected = await fixture(onTestFinished, "native-pilot")
+    const { result, suite } = expected
+    suite.recovery = { maxAttempts: 2, context: { command: "node", args: [], timeoutMs: 1000 } }
+    suite.scenarios[0].replaySafe = true
+    result.suiteDigest = canonicalDigest(suite)
+    result.recoveryContextDigest = `sha256:${"c".repeat(64)}`
+    const stageIndex = result.stages.findIndex(({ id }) => id === "home")
+    const stage = result.stages[stageIndex]
+    for (const [offset, phase] of ["before", "after"].entries()) {
+      result.stages.splice(stageIndex + offset * 2, 0, {
+        ...stage, id: `recovery-context-${phase}`, kind: "check", dimension: "fixture-state",
+      })
+    }
+    stage.status = "inconclusive"
+    stage.attempts = [
+      { status: "inconclusive", durationMs: 1, reason: "No adapter report was returned", reports: [] },
+      { status: "inconclusive", durationMs: 1, reason: "Second attempt", reports: [] },
+    ]
     await writeIntegrationArtifacts(result, expected.projectRoot)
     await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
   })
@@ -190,5 +219,15 @@ describe("integration handoff verification", () => {
     await rm(dirname(summaryPath), { recursive: true })
     await symlink(otherDirectory, dirname(summaryPath), "dir")
     await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/symlink/)
+  })
+
+  it("accepts ordinary containment under a differently cased directory on case-insensitive filesystems", async ({ onTestFinished, skip }) => {
+    const expected = await fixture(onTestFinished)
+    const directory = join(expected.projectRoot, ".ui-eval")
+    const temporary = join(expected.projectRoot, "temporary")
+    await rename(directory, temporary)
+    await rename(temporary, join(expected.projectRoot, ".UI-EVAL"))
+    if (!(await realpath(directory).catch(() => undefined))) skip()
+    await expect(verifyIntegrationHandoff(expected.result, expected)).resolves.toMatchObject({ result: expected.result })
   })
 })

@@ -257,8 +257,9 @@ numeric exit. Supply the parsed result, or the parsed
 `partialIntegration` from a verified interruption envelope. A pre-run error
 envelope has no handoff to verify.
 
-The verifier checks the invocation, plan and replay scope and all mandatory
-stages, including stages recorded as unrun. It accepts the exact UTF-8 JSON
+The verifier checks the invocation, reviewed plan and command evidence levels,
+replay scope and prior attempt reports, and all mandatory stages, including
+stages recorded as unrun. It accepts the exact UTF-8 JSON
 serialization and canonical HTML at the
 engine-owned paths. Publication and verification limit each file to 16 MiB.
 An oversized pair cannot be published as a completed handoff. The verifier returns the
