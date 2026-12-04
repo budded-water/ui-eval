@@ -1,9 +1,7 @@
 import { runCommand, type CommandOptions, type CommandResult } from "../runtime/command"
 import type { WechatPilotProject } from "./config"
-import { hasIncompleteCleanup } from "../runtime/cleanup"
+import { hasIncompleteCleanup, WECHAT_CLEANUP_TIMEOUT_MS } from "../runtime/cleanup"
 import type { WechatDriverTiming } from "./report"
-
-export const WECHAT_CLEANUP_TIMEOUT_MS = 30_000
 
 export type WechatFailureCode = "command-failed" | "automator-timeout" | "invalid-envelope" | "response-binding" | "authorization-pending" | "action-unconfirmed" | "deadline"
 export interface WechatFailure {

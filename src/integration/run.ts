@@ -6,10 +6,9 @@ import { collectSourceRevision } from "../orchestrator/identity"
 import { evaluateScenario } from "../orchestrator/evaluate"
 import { evaluateWechatPilot } from "../wechat-pilot/run"
 import { assertWechatRuntimeUnlocked } from "../wechat-pilot/config"
-import { WECHAT_CLEANUP_TIMEOUT_MS } from "../wechat-pilot/driver"
 import { evaluateNativePilot } from "../native-pilot/run"
 import { runCommand } from "../runtime/command"
-import { hasIncompleteCleanup } from "../runtime/cleanup"
+import { hasIncompleteCleanup, WECHAT_CLEANUP_SETTLE_TIMEOUT_MS } from "../runtime/cleanup"
 import { withOwnedDeadline } from "../runtime/deadline"
 import { ensureContainedDirectory, atomicWriteFile } from "../storage-local/filesystem"
 import { loadEnginePin, loadIntegrationSuite, type IntegrationCommandSchema } from "./config"
@@ -220,7 +219,7 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
             }])
             return validated
           }, config.timeoutMs, activeSignal,
-          deps.cleanupTimeoutMs ?? (suite.adapter === "wechat-pilot" ? WECHAT_CLEANUP_TIMEOUT_MS + 5_000 : undefined))
+          deps.cleanupTimeoutMs ?? (suite.adapter === "wechat-pilot" ? WECHAT_CLEANUP_SETTLE_TIMEOUT_MS : undefined))
           entry.reports = reports
           entry.status = statusForExit(integrationExitCode(reports.map((report) => ({ ...entry, status: report.status }))))
           entry.reason = "Derived from validated canonical adapter reports"

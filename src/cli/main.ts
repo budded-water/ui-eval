@@ -12,6 +12,7 @@ import { runWechatPilotCli } from "../wechat-pilot/cli"
 import { IntegrationInterruptedError, runIntegrationSuite } from "../integration/run"
 import type { IntegrationResult } from "../integration/model"
 import { writeSupplementalReport } from "../report-html/supplemental"
+import { WECHAT_CLEANUP_SETTLE_TIMEOUT_MS } from "../runtime/cleanup"
 
 const VERSION = packageJson.version
 const SIGNAL_CLEANUP_TIMEOUT_MS = 10_000
@@ -462,7 +463,7 @@ export async function runCliProcess(
   const runtime = options.runtime ?? defaultSignalRuntime
   const cleanupTimeoutMs = Math.max(
     1,
-    options.cleanupTimeoutMs ?? (argv[0] === "integrate" ? 90_000 : argv[0] === "wechat-pilot" ? 25_000 : SIGNAL_CLEANUP_TIMEOUT_MS),
+    options.cleanupTimeoutMs ?? (argv[0] === "integrate" ? 90_000 : argv[0] === "wechat-pilot" ? WECHAT_CLEANUP_SETTLE_TIMEOUT_MS : SIGNAL_CLEANUP_TIMEOUT_MS),
   )
   const controller = new AbortController()
   let firstSignal: CliSignal | undefined
