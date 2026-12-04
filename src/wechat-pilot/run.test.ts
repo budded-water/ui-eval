@@ -554,7 +554,8 @@ describe("WeChat pilot acceptance", () => {
   it("prevents concurrent runs against the same compiled runtime", async () => {
     const root = await fixture()
     await writeFile(resolve(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "other-run")
-    await expect(evaluateWechatPilot({ projectRoot: root, scenario: "login" }, { command: fakeDriver().command, source })).rejects.toMatchObject({ code: "EEXIST" })
+    await expect(evaluateWechatPilot({ projectRoot: root, scenario: "login" }, { command: fakeDriver().command, source }))
+      .rejects.toMatchObject({ name: "IncompleteCleanupError", cause: { code: "EEXIST" } })
   })
   it("produces exactly one JSON CLI payload with report paths", async () => {
     const root = await fixture(); const stdout: string[] = []

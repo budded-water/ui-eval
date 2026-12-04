@@ -60,7 +60,14 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
   const directory = await containedPath(root, `.ui-eval/wechat-runs/${executionId}`, true)
   const runtime = await containedPath(root, project.runtimeProject)
   const lockPath = resolve(runtime, ".ui-eval-pilot.lock")
-  await writeFile(lockPath, executionId, { flag: "wx", mode: 0o600 })
+  try {
+    await writeFile(lockPath, executionId, { flag: "wx", mode: 0o600 })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+      throw new IncompleteCleanupError("WeChat runtime already has a lock; inspect the existing runtime before retrying", { cause: error })
+    }
+    throw error
+  }
   const driver = new WechatDriver(root, project, options.driver, deps.command, options.signal)
   const projectArgs = ["--project", runtime]
   const sourceDigest = canonicalDigest(before)

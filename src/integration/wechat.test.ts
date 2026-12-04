@@ -122,5 +122,16 @@ describe("WeChat integration capabilities", () => {
     const executionId = await readFile(join(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "utf8")
     const report = JSON.parse(await readFile(join(root, ".ui-eval/wechat-runs", executionId, "report.json"), "utf8"))
     expect(report).toMatchObject({ status: "inconclusive", cleanup: "incomplete", screenshots: [] })
+
+    const retryDriver = vi.fn<CommandRunner>()
+    const retry = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, {
+      source, command, verifyEngine: async () => {},
+      wechat: (options) => evaluateWechatPilot(options, { source, command: retryDriver }),
+    })
+    expect(retry.exitCode).toBe(2)
+    expect(retry.stages.find((stage) => stage.kind === "scenario")?.cleanupSettled).toBe(false)
+    expect(command).not.toHaveBeenCalled()
+    expect(retryDriver).not.toHaveBeenCalled()
+    expect(await readFile(join(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "utf8")).toBe(executionId)
   })
 })
