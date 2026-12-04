@@ -256,8 +256,10 @@ for native integration. After the process exits, supply its numeric
 `partialIntegration` from a verified interruption envelope. A pre-run error
 envelope has no handoff to verify.
 
-The verifier checks the invocation and accepts exactly its canonical JSON/HTML
-pair at the engine-owned paths. Each file is limited to 16 MiB. It returns the
+The verifier checks the invocation and all mandatory stages, including stages
+recorded as unrun. It accepts the canonical UTF-8 JSON/HTML pair at the
+engine-owned paths. Publication and verification limit each file to 16 MiB.
+An oversized pair cannot be published as a completed handoff. The verifier returns the
 validated `result` and the `jsonDigest` and `htmlDigest` of the observed bytes.
 Verification preserves the result status, including interruption. Consumers
 still own subprocess limits, signal handling, and any project-specific

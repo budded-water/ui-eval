@@ -28,8 +28,9 @@ The source repository is public, but the project has no package release or confi
 ### Added
 
 - `verifyIntegrationHandoff` checks a consumer-observed integration result
-  against that invocation and its canonical JSON/HTML pair, and returns both
-  file digests without changing the result status.
+  against that invocation, all mandatory stages and its canonical JSON/HTML
+  pair. It returns both file digests without changing the result status.
+  Integration publication rejects a summary pair above 16 MiB per file.
 
 - Integration retains bounded output from failed or timed-out prepare/check
   commands in local logs and shows their locations in the stage summary.

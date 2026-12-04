@@ -17,6 +17,7 @@ import { nativeIntegrationEvidence } from "./native-evidence"
 import { startIntegrationSession } from "./session"
 import { integrationExitCode, type IntegrationResult, type IntegrationStage } from "./model"
 import { writeIntegrationArtifacts } from "./report"
+import { createIntegrationStages } from "./stages"
 import { NativePrerequisiteError } from "../native-pilot/preflight"
 import { loadNativeResume, recoveryContext, revalidateNativeStage } from "./recovery"
 
@@ -76,22 +77,8 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
   const directory = resolve(root, ".ui-eval/integration", executionId)
   await ensureContainedDirectory(root, directory)
   const started = performance.now()
-  const stage = (id: string, kind: IntegrationStage["kind"], dimension?: string): IntegrationStage => ({
-    id, kind, ...(dimension ? { dimension } : {}), status: "not-run", durationMs: 0, reason: "Required stage has not run", reports: [],
-  })
-  const engineBefore = stage("engine-before", "engine")
-  const sourceBefore = stage("source-before", "source")
-  const prepare = suite.prepare ? stage("prepare", "prepare") : undefined
-  const sessionStart = suite.session ? stage("session-start", "session") : undefined
-  const sessionStop = suite.session ? stage("session-stop", "session") : undefined
-  const before = suite.checks.filter((check) => check.phase === "before").map((check) => stage(check.id, "check", check.dimension))
-  const scenarios = suite.scenarios.map((scenario) => stage(scenario.id, "scenario"))
-  const contextBefore = suite.recovery ? stage("recovery-context-before", "check", "fixture-state") : undefined
-  const contextAfter = suite.recovery ? stage("recovery-context-after", "check", "fixture-state") : undefined
-  const after = suite.checks.filter((check) => check.phase === "after").map((check) => stage(check.id, "check", check.dimension))
-  const sourceAfter = stage("source-after", "source")
-  const evidenceAfter = stage("evidence-after", "evidence")
-  const engineAfter = stage("engine-after", "engine")
+  const { all, engineBefore, sourceBefore, prepare, sessionStart, sessionStop, before, scenarios,
+    contextBefore, contextAfter, after, evidenceAfter, sourceAfter, engineAfter } = createIntegrationStages(suite)
   const result: IntegrationResult = {
     apiVersion: "uieval.io/integration-v1alpha1", kind: "IntegrationResult", executionId,
     projectId: suite.projectId, suiteId: suite.id, suiteDigest: canonicalDigest(suite), engine: pin,
@@ -99,9 +86,7 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
     ...(options.deviceId ? { deviceId: options.deviceId } : {}),
     ...(suite.browserChannel ? { browserChannel: suite.browserChannel } : {}),
     startedAt: new Date().toISOString(), durationMs: 0, exitCode: 2, status: "inconclusive",
-    stages: [engineBefore, sourceBefore, ...(prepare ? [prepare] : []), ...(sessionStart ? [sessionStart] : []), ...before,
-      ...(contextBefore ? [contextBefore] : []), ...scenarios, ...after, ...(contextAfter ? [contextAfter] : []),
-      ...(sessionStop ? [sessionStop] : []), evidenceAfter, sourceAfter, engineAfter],
+    stages: all,
     summaryPath: resolve(directory, "summary.json"), summaryHtmlPath: resolve(directory, "summary.html"),
     limitations: [
       "Acceptance covers every declared scenario and check in this integration suite only.",

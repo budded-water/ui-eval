@@ -89,7 +89,7 @@ when one projection remains on disk.
 
 The handoff verification API uses trusted expectations captured by the consumer
 before executing a verified pinned engine. It checks the observed exit, suite,
-pin, device, invocation time, and contained bounded regular summary files
+mandatory stages, pin, device, invocation time, and contained bounded regular summary files
 without symlink traversal. The HTML must match the canonical renderer for the
 observed JSON. The verifier does not execute or independently observe the
 subprocess, revalidate underlying adapter evidence, or attest the local

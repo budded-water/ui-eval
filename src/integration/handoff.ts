@@ -6,11 +6,12 @@ import { canonicalDigest } from "../contracts/canonical-json"
 import { assertSafeSegment } from "../storage-local/filesystem"
 import { containedPath } from "../wechat-pilot/config"
 import type { EnginePin, IntegrationSuite } from "./config"
-import { assertIntegrationResult, type IntegrationResult } from "./model"
-import { renderIntegrationHtml } from "./report"
+import { assertIntegrationResult, type IntegrationResult, type IntegrationStage } from "./model"
+import { MAX_INTEGRATION_SUMMARY_BYTES, renderIntegrationHtml } from "./report"
+import { createIntegrationStages } from "./stages"
 
-const maxSummaryBytes = 16 * 1024 * 1024
 const digest = (bytes: Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}` as const
+const stageIdentity = ({ id, kind, dimension }: IntegrationStage) => [id, kind, dimension ?? null]
 
 export interface IntegrationHandoffExpectation {
   projectRoot: string
@@ -27,7 +28,7 @@ async function readSummary(root: string, path: string): Promise<Buffer> {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
   try {
     const stat = await file.stat()
-    if (!stat.isFile() || stat.size === 0 || stat.size > maxSummaryBytes || await realpath(path) !== path) {
+    if (!stat.isFile() || stat.size === 0 || stat.size > MAX_INTEGRATION_SUMMARY_BYTES || await realpath(path) !== path) {
       throw new Error("Integration summary must be a contained, bounded regular file")
     }
     const buffer = Buffer.alloc(stat.size + 1)
@@ -52,9 +53,13 @@ export async function verifyIntegrationHandoff(
   assertIntegrationResult(input)
   const { suite, pin, deviceId, exitCode, startedAt } = expected
   if (input.exitCode !== exitCode || input.projectId !== suite.projectId || input.suiteId !== suite.id ||
-    input.adapter !== suite.adapter || input.deviceId !== deviceId || input.suiteDigest !== canonicalDigest(suite) ||
+    input.adapter !== suite.adapter || input.deviceId !== deviceId || input.executionProfile !== suite.executionProfile ||
+    input.browserChannel !== suite.browserChannel || input.suiteDigest !== canonicalDigest(suite) ||
     canonicalDigest(input.engine) !== canonicalDigest(pin)) {
-    throw new Error("Integration handoff differs from the expected suite, engine, device or exit")
+    throw new Error("Integration handoff differs from the expected scope, engine, device or exit")
+  }
+  if (canonicalDigest(input.stages.map(stageIdentity)) !== canonicalDigest(createIntegrationStages(suite).all.map(stageIdentity))) {
+    throw new Error("Integration handoff differs from the suite's mandatory stages")
   }
   const runStartedAt = Date.parse(input.startedAt)
   if (!Number.isFinite(startedAt) || !Number.isFinite(runStartedAt) || runStartedAt < startedAt || runStartedAt > Date.now()) {
@@ -70,7 +75,7 @@ export async function verifyIntegrationHandoff(
     readSummary(root, input.summaryPath),
     readSummary(root, input.summaryHtmlPath),
   ])
-  const persisted: unknown = JSON.parse(json.toString("utf8"))
+  const persisted: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(json))
   assertIntegrationResult(persisted)
   if (canonicalDigest(persisted) !== canonicalDigest(input)) {
     throw new Error("Integration JSON summary differs from the observed result")

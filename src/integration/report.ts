@@ -2,6 +2,8 @@ import { dirname, relative, resolve, sep } from "node:path"
 import { atomicWriteFile, ensureContainedDirectory, assertPathContained, assertSafeSegment } from "../storage-local/filesystem"
 import { assertIntegrationResult, type IntegrationResult } from "./model"
 
+export const MAX_INTEGRATION_SUMMARY_BYTES = 16 * 1024 * 1024
+
 const escape = (value: unknown) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!)
 
 function renderBaseHtml(result: IntegrationResult, projectRoot: string): string {
@@ -64,10 +66,14 @@ export async function writeIntegrationArtifacts(result: IntegrationResult, proje
   assertIntegrationResult(result)
   assertSafeSegment(result.executionId, "integration executionId")
   if (result.summaryPath !== resolve(projectRoot, ".ui-eval/integration", result.executionId, "summary.json")) throw new Error("Integration summary must belong to its generated execution directory")
-  await ensureContainedDirectory(projectRoot, dirname(result.summaryPath))
   if (result.summaryHtmlPath !== resolve(dirname(result.summaryPath), "summary.html") ||
     result.summaryPath !== resolve(dirname(result.summaryPath), "summary.json")) throw new Error("Invalid integration report paths")
-  const html = renderIntegrationHtml(result, projectRoot)
-  await atomicWriteFile(result.summaryHtmlPath, Buffer.from(html))
-  await atomicWriteFile(result.summaryPath, Buffer.from(`${JSON.stringify(result, null, 2)}\n`))
+  const html = Buffer.from(renderIntegrationHtml(result, projectRoot))
+  const json = Buffer.from(`${JSON.stringify(result, null, 2)}\n`)
+  if (html.length > MAX_INTEGRATION_SUMMARY_BYTES || json.length > MAX_INTEGRATION_SUMMARY_BYTES) {
+    throw new Error("Integration summary exceeds the publication byte limit")
+  }
+  await ensureContainedDirectory(projectRoot, dirname(result.summaryPath))
+  await atomicWriteFile(result.summaryHtmlPath, html)
+  await atomicWriteFile(result.summaryPath, json)
 }

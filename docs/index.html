@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="18535bd90033b55867c01775c77e6c243b72c58144191c7fadafbfa73fe28817">
+  <meta name="source-sha256" content="53bff0a4c934f65c634b67d775cae2a71b866161552498afd231c4cf1e925a49">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 18535bd90033b55867c01775c77e6c243b72c58144191c7fadafbfa73fe28817</footer>
+        <footer>Source set SHA-256: 53bff0a4c934f65c634b67d775cae2a71b866161552498afd231c4cf1e925a49</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -1166,7 +1166,7 @@ explicit recovery prerequisites. Publication failure withholds the handoff even
 when one projection remains on disk.</p>
 <p>The handoff verification API uses trusted expectations captured by the consumer
 before executing a verified pinned engine. It checks the observed exit, suite,
-pin, device, invocation time, and contained bounded regular summary files
+mandatory stages, pin, device, invocation time, and contained bounded regular summary files
 without symlink traversal. The HTML must match the canonical renderer for the
 observed JSON. The verifier does not execute or independently observe the
 subprocess, revalidate underlying adapter evidence, or attest the local
@@ -2348,8 +2348,10 @@ for native integration. After the process exits, supply its numeric
 <code>exitCode</code> with those expectations. Pass the parsed result, or the parsed
 <code>partialIntegration</code> from a verified interruption envelope. A pre-run error
 envelope has no handoff to verify.</p>
-<p>The verifier checks the invocation and accepts exactly its canonical JSON/HTML
-pair at the engine-owned paths. Each file is limited to 16 MiB. It returns the
+<p>The verifier checks the invocation and all mandatory stages, including stages
+recorded as unrun. It accepts the canonical UTF-8 JSON/HTML pair at the
+engine-owned paths. Publication and verification limit each file to 16 MiB.
+An oversized pair cannot be published as a completed handoff. The verifier returns the
 validated <code>result</code> and the <code>jsonDigest</code> and <code>htmlDigest</code> of the observed bytes.
 Verification preserves the result status, including interruption. Consumers
 still own subprocess limits, signal handling, and any project-specific

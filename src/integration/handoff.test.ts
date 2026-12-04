@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest"
 import { canonicalDigest } from "../contracts/canonical-json"
 import type { IntegrationSuite } from "./config"
 import { verifyIntegrationHandoff } from "./handoff"
-import type { IntegrationResult } from "./model"
-import { writeIntegrationArtifacts } from "./report"
+import type { IntegrationResult, IntegrationStage } from "./model"
+import { MAX_INTEGRATION_SUMMARY_BYTES, writeIntegrationArtifacts } from "./report"
 
 const fileDigest = (bytes: Buffer) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`
 
@@ -18,18 +18,24 @@ async function fixture(onCleanup: (callback: () => Promise<void>) => void, adapt
   const pin = { repository: "https://example.invalid/ui-eval.git", revision: "a".repeat(40) }
   const suite: IntegrationSuite = {
     apiVersion: "uieval.io/integration-v1alpha1", kind: "IntegrationSuite",
-    projectId: "candidate", id: "smoke", adapter, checks: [],
+    projectId: "candidate", id: "smoke", adapter,
+    checks: [{ id: "check-fixture", phase: "before", dimension: "fixture", command: "node", args: [], timeoutMs: 1000, failureOutcome: "infrastructure" }],
     scenarios: [{ id: "home", timeoutMs: 1000 }],
   }
   const deviceId = adapter === "native-pilot" ? "12345678-1234-1234-1234-123456789abc" : undefined
   const executionId = "current-run"
   const directory = join(projectRoot, ".ui-eval", "integration", executionId)
+  const stage = (id: string, kind: IntegrationStage["kind"]): IntegrationStage => ({
+    id, kind, status: "not-run", reason: "Required stage has not run", durationMs: 0, reports: [],
+  })
   const result: IntegrationResult = {
     apiVersion: suite.apiVersion, kind: "IntegrationResult", executionId, adapter,
     projectId: suite.projectId, suiteId: suite.id, suiteDigest: canonicalDigest(suite), engine: pin,
     ...(deviceId ? { deviceId } : {}),
     startedAt: new Date(startedAt).toISOString(), durationMs: 123, exitCode: 2, status: "inconclusive",
-    stages: [{ id: "home", kind: "scenario", status: "not-run", reason: "Required stage has not run", durationMs: 0, reports: [] }],
+    stages: [stage("engine-before", "engine"), stage("source-before", "source"),
+      { ...stage("check-fixture", "check"), dimension: "fixture" }, stage("home", "scenario"),
+      stage("evidence-after", "evidence"), stage("source-after", "source"), stage("engine-after", "engine")],
     summaryPath: join(directory, "summary.json"), summaryHtmlPath: join(directory, "summary.html"),
     limitations: [],
   }
@@ -68,6 +74,23 @@ describe("integration handoff verification", () => {
     await expect(verifyIntegrationHandoff(interrupted, expected)).rejects.toThrow()
   })
 
+  it("rejects matching summaries that omit a mandatory scenario or check", async ({ onTestFinished }) => {
+    const expected = await fixture(onTestFinished)
+    const adapterReport = {
+      executionId: "capture", variantKey: "default", status: "pass" as const,
+      reportPath: ".ui-eval/runs/capture/report.json", htmlPath: ".ui-eval/runs/capture/report.html",
+      reportDigest: `sha256:${"a".repeat(64)}`, htmlDigest: `sha256:${"b".repeat(64)}`, capabilities: [],
+    }
+    for (const missing of ["home", "check-fixture"]) {
+      const stages = expected.result.stages.filter(({ id }) => id !== missing).map((stage) => ({
+        ...stage, status: "pass" as const, reports: stage.kind === "scenario" ? [adapterReport] : [],
+      }))
+      const result: IntegrationResult = { ...expected.result, exitCode: 0, status: "pass", stages }
+      await writeIntegrationArtifacts(result, expected.projectRoot)
+      await expect(verifyIntegrationHandoff(result, { ...expected, exitCode: 0 })).rejects.toThrow(/mandatory stages/)
+    }
+  })
+
   it("rejects missing, oversized and contradictory reports", async ({ onTestFinished }) => {
     const expected = await fixture(onTestFinished)
     const { summaryPath, summaryHtmlPath } = expected.result
@@ -76,10 +99,34 @@ describe("integration handoff verification", () => {
     await writeIntegrationArtifacts(expected.result, expected.projectRoot)
     await writeFile(summaryPath, JSON.stringify({ ...expected.result, durationMs: 456 }))
     await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/JSON/)
-    await writeFile(summaryPath, Buffer.alloc(16 * 1024 * 1024 + 1))
+    await writeFile(summaryPath, Buffer.alloc(MAX_INTEGRATION_SUMMARY_BYTES + 1))
     await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/bounded/)
     await rm(summaryPath)
     await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow()
+  })
+
+  it("rejects invalid UTF-8 even if a lossy decoder would recover the result", async ({ onTestFinished }) => {
+    const expected = await fixture(onTestFinished)
+    expected.result.limitations = ["Literal replacement character: �"]
+    await writeIntegrationArtifacts(expected.result, expected.projectRoot)
+    const path = expected.result.summaryPath
+    const bytes = await readFile(path)
+    const replacement = Buffer.from("�")
+    const offset = bytes.indexOf(replacement)
+    expect(offset).toBeGreaterThan(0)
+    await writeFile(path, Buffer.concat([bytes.subarray(0, offset), Buffer.of(0xff), bytes.subarray(offset + replacement.length)]))
+    await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/utf-8/i)
+  })
+
+  it("publishes neither projection when the rendered HTML exceeds the shared byte limit", async ({ onTestFinished }) => {
+    const expected = await fixture(onTestFinished)
+    const result = expected.result
+    await rm(result.summaryPath)
+    await rm(result.summaryHtmlPath)
+    result.limitations = [">".repeat(MAX_INTEGRATION_SUMMARY_BYTES / 4)]
+    await expect(writeIntegrationArtifacts(result, expected.projectRoot)).rejects.toThrow(/publication byte limit/)
+    await expect(readFile(result.summaryPath)).rejects.toMatchObject({ code: "ENOENT" })
+    await expect(readFile(result.summaryHtmlPath)).rejects.toMatchObject({ code: "ENOENT" })
   })
 
   it("rejects foreign paths and symlinked summaries or execution directories", async ({ onTestFinished }) => {
