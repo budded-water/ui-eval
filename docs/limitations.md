@@ -73,6 +73,10 @@ across runs or attest dependencies/build output. Stage durations are measured;
 speedup requires candidate launchers to move builds into prepare. Existing
 wrappers migrate explicitly. Forced termination or storage failure can prevent
 summary publication and cannot establish completion.
+The handoff API verifies the summary pair supplied by a caller that observed the
+engine invocation. It relies on that caller's expected input and exit status.
+It does not independently attest the process, reverify underlying adapter
+artifacts, or grant evidence reuse.
 Native integration preserves the pilot's limited evidence: no installed-binary
 or Metro attestation, real-device/store readiness, Android or Harmony support.
 Session ready/stopped messages assert candidate-owned setup and teardown; they

@@ -1,0 +1,82 @@
+import { createHash } from "node:crypto"
+import { constants } from "node:fs"
+import { open, realpath } from "node:fs/promises"
+import { join, relative } from "node:path"
+import { canonicalDigest } from "../contracts/canonical-json"
+import { assertSafeSegment } from "../storage-local/filesystem"
+import { containedPath } from "../wechat-pilot/config"
+import type { EnginePin, IntegrationSuite } from "./config"
+import { assertIntegrationResult, type IntegrationResult } from "./model"
+import { renderIntegrationHtml } from "./report"
+
+const maxSummaryBytes = 16 * 1024 * 1024
+const digest = (bytes: Uint8Array) => `sha256:${createHash("sha256").update(bytes).digest("hex")}` as const
+
+export interface IntegrationHandoffExpectation {
+  projectRoot: string
+  suite: IntegrationSuite
+  pin: EnginePin
+  /** Wall-clock milliseconds taken before launching the pinned engine. */
+  startedAt: number
+  exitCode: number
+  deviceId?: string
+}
+
+async function readSummary(root: string, path: string): Promise<Buffer> {
+  await containedPath(root, relative(root, path))
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const stat = await file.stat()
+    if (!stat.isFile() || stat.size === 0 || stat.size > maxSummaryBytes || await realpath(path) !== path) {
+      throw new Error("Integration summary must be a contained, bounded regular file")
+    }
+    const buffer = Buffer.alloc(stat.size + 1)
+    let offset = 0
+    while (offset < buffer.length) {
+      const { bytesRead } = await file.read(buffer, offset, buffer.length - offset, offset)
+      if (!bytesRead) break
+      offset += bytesRead
+    }
+    if (offset !== stat.size) throw new Error("Integration summary changed during read")
+    return buffer.subarray(0, offset)
+  } finally {
+    await file.close()
+  }
+}
+
+/** Bind an observed engine result to this invocation and its published summaries. */
+export async function verifyIntegrationHandoff(
+  input: unknown,
+  expected: IntegrationHandoffExpectation,
+): Promise<{ result: IntegrationResult; jsonDigest: `sha256:${string}`; htmlDigest: `sha256:${string}` }> {
+  assertIntegrationResult(input)
+  const { suite, pin, deviceId, exitCode, startedAt } = expected
+  if (input.exitCode !== exitCode || input.projectId !== suite.projectId || input.suiteId !== suite.id ||
+    input.adapter !== suite.adapter || input.deviceId !== deviceId || input.suiteDigest !== canonicalDigest(suite) ||
+    canonicalDigest(input.engine) !== canonicalDigest(pin)) {
+    throw new Error("Integration handoff differs from the expected suite, engine, device or exit")
+  }
+  const runStartedAt = Date.parse(input.startedAt)
+  if (!Number.isFinite(startedAt) || !Number.isFinite(runStartedAt) || runStartedAt < startedAt || runStartedAt > Date.now()) {
+    throw new Error("Integration handoff is not fresh for this invocation")
+  }
+  assertSafeSegment(input.executionId, "integration executionId")
+  const root = await realpath(expected.projectRoot)
+  const directory = join(root, ".ui-eval", "integration", input.executionId)
+  if (input.summaryPath !== join(directory, "summary.json") || input.summaryHtmlPath !== join(directory, "summary.html")) {
+    throw new Error("Integration summaries must belong to their execution")
+  }
+  const [json, html] = await Promise.all([
+    readSummary(root, input.summaryPath),
+    readSummary(root, input.summaryHtmlPath),
+  ])
+  const persisted: unknown = JSON.parse(json.toString("utf8"))
+  assertIntegrationResult(persisted)
+  if (canonicalDigest(persisted) !== canonicalDigest(input)) {
+    throw new Error("Integration JSON summary differs from the observed result")
+  }
+  if (!html.equals(Buffer.from(renderIntegrationHtml(persisted, root)))) {
+    throw new Error("Integration HTML summary differs from the canonical JSON")
+  }
+  return { result: persisted, jsonDigest: digest(json), htmlDigest: digest(html) }
+}

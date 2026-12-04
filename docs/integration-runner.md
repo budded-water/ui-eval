@@ -245,6 +245,26 @@ checks, using stdin context to locate run artifacts. Do not import candidate cod
 into the engine or weaken runtime gates. Review engine upgrades, update the pin
 and rerun the declared suite plus required project checks.
 
+### Verify a consumer's report handoff
+
+The pinned library exports `verifyIntegrationHandoff(result, expected)` for a
+consumer that observed the result and exit of its engine invocation. Before
+launch, capture the reviewed `suite`, expected engine `pin`, `projectRoot`,
+and `startedAt` as wall-clock milliseconds. Include the selected `deviceId`
+for native integration. After the process exits, supply its numeric
+`exitCode` with those expectations. Pass the parsed result, or the parsed
+`partialIntegration` from a verified interruption envelope. A pre-run error
+envelope has no handoff to verify.
+
+The verifier checks the invocation and accepts exactly its canonical JSON/HTML
+pair at the engine-owned paths. Each file is limited to 16 MiB. It returns the
+validated `result` and the `jsonDigest` and `htmlDigest` of the observed bytes.
+Verification preserves the result status, including interruption. Consumers
+still own subprocess limits, signal handling, and any project-specific
+acceptance or release requirements. Use these digests as local evidence
+references. This API does not execute a suite, revalidate original adapter
+evidence, or discover a run from disk.
+
 Two ledgers remain explicit: candidate pins own expected engine source and the
 checkout owns actual source. Divergence blocks acceptance. Adapter reports own
 observations; the integration suite/result owns added acceptance conditions.
