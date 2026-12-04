@@ -27,6 +27,10 @@ The source repository is public, but the project has no package release or confi
 
 ### Added
 
+- WeChat scenarios can opt into a verified App restart after staging synthetic
+  storage. The pilot checks the new App generation and selected storage before
+  applying mocks and collecting evidence.
+
 - `prepareIntegrationHandoff` snapshots the reviewed execution scope.
   `verifyIntegrationHandoff` checks the observed result against that invocation,
   its plan and replay policy, all mandatory stages and its canonical JSON/HTML

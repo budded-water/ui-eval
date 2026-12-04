@@ -77,6 +77,16 @@ after a partially applied write. An unacknowledged restore invalidates the run
 and retains the runtime lock. The scenario continues to declare storage keys
 and values as JSON.
 
+Use `restartAppAfterStorage: ["session"]` when a scenario needs the App's launch
+lifecycle to read its declared storage. List the declared storage keys that
+must retain their staged values or absence after launch. Startup may update
+other declared keys, such as caches. The adapter stages storage, requests an
+official simulator refresh, and checks a fresh App generation with a bounded
+in-memory marker. It rechecks the selected keys before applying the scenario's
+mocks and running its steps.
+A refresh acknowledgement alone is insufficient. Missing restart or storage
+evidence stops capture and triggers the existing state cleanup.
+
 ## Diagnose before accepting
 
 `doctor` checks CLI readiness only. `probe` reads the current page and storage-key

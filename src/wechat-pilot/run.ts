@@ -8,6 +8,7 @@ import { containedPath, loadWechatProject, loadWechatScenario, type WechatPilotS
 import { record, WechatDriver, WechatDriverError, type CommandRunner } from "./driver"
 import { boundedFile, fingerprintRuntime, inspectWechatPng } from "./evidence"
 import { writeWechatReport, type WechatPilotResult } from "./report"
+import { restartWechatApp } from "./restart"
 
 export interface WechatOptions { projectRoot: string; driver?: string; signal?: AbortSignal }
 export interface WechatDependencies { command?: CommandRunner; source?: typeof collectSourceRevision }
@@ -92,6 +93,11 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
     if (method === "getStorageSync" && (!Object.hasOwn(response, "result") || response.result === undefined)) throw new WechatDriverError("Missing original storage value evidence")
     return response.result
   }
+  const readStorageKeys = async () => {
+    const { keys } = record(await wx("getStorageInfoSync", []))
+    if (!Array.isArray(keys) || keys.some((key) => typeof key !== "string")) throw new WechatDriverError("Missing WeChat storage-key evidence")
+    return new Set<string>(keys)
+  }
   let currentStep = -1
   let stepStartedAt: number | undefined
   const finishStepTiming = () => {
@@ -108,9 +114,7 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
     options.signal?.throwIfAborted()
     if (!reuse) await driver.call("open_project_window", [...projectArgs, "--window-mode", "fullMode"])
     if (scenario.storage.length) {
-      const info = record(await wx("getStorageInfoSync", []))
-      if (!Array.isArray(info.keys) || info.keys.some((key) => typeof key !== "string")) throw new WechatDriverError("Missing WeChat storage-key evidence")
-      const keys = new Set(info.keys)
+      const keys = await readStorageKeys()
       if (scenario.batchStorage) {
         const present = scenario.storage.map(({ key }) => key).filter((key) => keys.has(key))
         const values = present.length > 1 ? await wx("batchGetStorageSync", [present])
@@ -128,6 +132,19 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
           backups.push({ key: entry.key, present, value: original })
           if (Object.hasOwn(entry, "value")) await wx("setStorageSync", [entry.key, entry.value])
           else await wx("removeStorageSync", [entry.key])
+        }
+      }
+    }
+    if (scenario.restartAppAfterStorage) {
+      await restartWechatApp(driver, projectArgs, options.signal)
+      const keys = await readStorageKeys()
+      const requiredAfterRestart = new Set(scenario.restartAppAfterStorage)
+      for (const entry of scenario.storage) {
+        if (!requiredAfterRestart.has(entry.key)) continue
+        const present = Object.hasOwn(entry, "value")
+        if (keys.has(entry.key) !== present ||
+          (present && canonicalDigest(await wx("getStorageSync", [entry.key])) !== canonicalDigest(entry.value))) {
+          throw new WechatDriverError("Declared storage did not survive the WeChat App restart")
         }
       }
     }
