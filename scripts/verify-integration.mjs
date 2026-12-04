@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url"
 import { createServer } from "node:net"
 import assert from "node:assert/strict"
 import { setTimeout as delay } from "node:timers/promises"
+import { prepareIntegrationHandoff, verifyIntegrationHandoff } from "../dist/index.js"
 
 const exec = promisify(execFile)
 const engine = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -50,7 +51,13 @@ try {
   await exec("git", ["init", "-q"], { cwd: root })
   await exec("git", ["add", "."], { cwd: root })
   await exec("git", ["-c", "user.name=Synthetic", "-c", "user.email=synthetic@example.invalid", "commit", "-qm", "synthetic candidate"], { cwd: root })
+  const suitePath = resolve(root, "ui-eval/integrations/smoke.json")
+  const suite = JSON.parse(await readFile(suitePath, "utf8"))
+  const pin = JSON.parse(await readFile(resolve(root, "ui-eval/engine.json"), "utf8"))
+  const expectedHandoff = await prepareIntegrationHandoff({ projectRoot: root, suite, pin })
   const passed = JSON.parse((await invoke(["integrate", "smoke", "--format", "json"], 0)).stdout)
+  const handoff = await verifyIntegrationHandoff(passed, { ...expectedHandoff, exitCode: 0 })
+  assert.equal(handoff.result.status, "pass")
   assert.equal(passed.verification.assessment.conclusions.ui, "pass")
   assert.equal(passed.verification.assessment.conclusions.release, "not-assessed")
   assert.equal(passed.exitCode, 0)
@@ -63,8 +70,6 @@ try {
   assert.equal(agent.iterations[0].scenarios[0].reports.length, 2)
   assert.deepEqual(JSON.parse(await readFile(agent.summaryPath, "utf8")), agent)
   assert.match(await readFile(agent.summaryHtmlPath, "utf8"), /accepted/i)
-  const suitePath = resolve(root, "ui-eval/integrations/smoke.json")
-  const suite = JSON.parse(await readFile(suitePath, "utf8"))
   const diagnostic = "synthetic private command output"
   suite.checks.push({ id: "injected-defect", phase: "after", dimension: "synthetic-contract", failureOutcome: "candidate", command: process.execPath,
     args: ["-e", `console.error(${JSON.stringify(diagnostic)}); process.exitCode = 1`], timeoutMs: 10000 })

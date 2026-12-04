@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="bec86cf1371af6dc89e6541780b7775940870ee4a6ac9de5a164c2ff7c93bdc9">
+  <meta name="source-sha256" content="f7062d0573627e35eb8ffcdec6245ea16fa543d856e2a21627d9dc2aa90a1014">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: bec86cf1371af6dc89e6541780b7775940870ee4a6ac9de5a164c2ff7c93bdc9</footer>
+        <footer>Source set SHA-256: f7062d0573627e35eb8ffcdec6245ea16fa543d856e2a21627d9dc2aa90a1014</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -1164,6 +1164,14 @@ diagnostic summaries; the handoff itself is not a cleanup assertion. Downstream
 readers must still verify containment, identity, artifact integrity and any
 explicit recovery prerequisites. Publication failure withholds the handoff even
 when one projection remains on disk.</p>
+<p>The handoff verification API uses trusted expectations captured by the consumer
+before executing a verified pinned engine. It checks the observed exit, suite,
+plan digest, replay policy, mandatory stages, pin, device, invocation time,
+and contained bounded regular summary files without symlink traversal. JSON
+must match the engine writer&#39;s serialization and HTML must match the canonical
+renderer. The verifier does not execute or independently observe the
+subprocess, revalidate underlying adapter evidence, or attest the local
+filesystem against a concurrent hostile writer.</p>
 <p>Native integration verifies exact device/App/project/scenario, source and plan,
 raw command metadata and CRC-decoded driver/copied PNGs, then rechecks the
 underlying byte digests after external checks. The first trusted native evaluator
@@ -2332,6 +2340,29 @@ acceptance reporting. Move builds into prepare and request checks into after
 checks, using stdin context to locate run artifacts. Do not import candidate code
 into the engine or weaken runtime gates. Review engine upgrades, update the pin
 and rerun the declared suite plus required project checks.</p>
+<h3>Verify a consumer&#39;s report handoff</h3>
+<p>Before launching a verified pinned engine, call
+<code>prepareIntegrationHandoff({ projectRoot, suite, pin, deviceId, resume })</code> with
+reviewed inputs. <code>deviceId</code> applies to native integration and <code>resume</code> applies
+to an explicit resume invocation. Preparation snapshots the suite, pin, plan
+digest and invocation start time. After the process exits, call
+<code>verifyIntegrationHandoff(result, { ...prepared, exitCode })</code> with the observed
+numeric exit. Supply the parsed result, or the parsed
+<code>partialIntegration</code> from a verified interruption envelope. A pre-run error
+envelope has no handoff to verify.</p>
+<p>The verifier checks the invocation, reviewed plan and command evidence levels,
+replay scope and prior attempt reports, and all mandatory stages and their
+failure classifications. A passed source stage must have recorded provenance.
+It requires the observed result&#39;s writer-formatted UTF-8 JSON bytes and
+canonical HTML at the
+engine-owned paths. Publication and verification limit each file to 16 MiB.
+An oversized pair cannot be published as a completed handoff. The verifier returns the
+validated <code>result</code> and the <code>jsonDigest</code> and <code>htmlDigest</code> of the observed bytes.
+Verification preserves the result status, including interruption. Consumers
+still own subprocess limits, signal handling, and any project-specific
+acceptance or release requirements. Use these digests as local evidence
+references. This API does not execute a suite, revalidate original adapter
+evidence, or discover a run from disk.</p>
 <p>Two ledgers remain explicit: candidate pins own expected engine source and the
 checkout owns actual source. Divergence blocks acceptance. Adapter reports own
 observations; the integration suite/result owns added acceptance conditions.</p>
@@ -2964,6 +2995,10 @@ across runs or attest dependencies/build output. Stage durations are measured;
 speedup requires candidate launchers to move builds into prepare. Existing
 wrappers migrate explicitly. Forced termination or storage failure can prevent
 summary publication and cannot establish completion.
+The handoff API verifies the summary pair supplied by a caller that observed the
+engine invocation. It relies on that caller&#39;s expected input and exit status.
+It does not independently attest the process, reverify underlying adapter
+artifacts, or grant evidence reuse.
 Native integration preserves the pilot&#39;s limited evidence: no installed-binary
 or Metro attestation, real-device/store readiness, Android or Harmony support.
 Session ready/stopped messages assert candidate-owned setup and teardown; they
