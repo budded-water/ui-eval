@@ -125,7 +125,7 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
     } finally { entry.durationMs = performance.now() - start }
   }
   const command = async (entry: IntegrationStage, config: Static<typeof IntegrationCommandSchema>, failure: "candidate" | "infrastructure") => execute(entry, async () => {
-    if (suite.adapter === "wechat-pilot" && !after.includes(entry)) await assertWechatRuntimeUnlocked(root)
+    if (suite.adapter === "wechat-pilot") await assertWechatRuntimeUnlocked(root)
     const output = await (deps.command ?? runCommand)(config.command, config.args, {
       cwd: root, timeoutMs: config.timeoutMs, signal: activeSignal,
       input: `${JSON.stringify({ apiVersion: result.apiVersion, projectId: suite.projectId, integrationDirectory: directory,
@@ -249,13 +249,6 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
       }
       for (const entry of after) {
         if (!cleanupSettled || !result.sourceDigest || session?.signal.aborted) break
-        if (suite.adapter === "wechat-pilot") {
-          try { await assertWechatRuntimeUnlocked(root) }
-          catch (error) {
-            await execute(sourceAfter, async () => { throw error })
-            break
-          }
-        }
         const config = suite.checks.find((check) => check.id === entry.id)!
         await command(entry, config, config.failureOutcome)
       }

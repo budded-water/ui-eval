@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="8341c97a8fc6817d9cf14212d1d1112cd41e8fe1ffb53902605b3ff21af5267f">
+  <meta name="source-sha256" content="db2c987d6a8db158367a216d719f2d4b968dc9eb983fb281638cd27522866b30">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 8341c97a8fc6817d9cf14212d1d1112cd41e8fe1ffb53902605b3ff21af5267f</footer>
+        <footer>Source set SHA-256: db2c987d6a8db158367a216d719f2d4b968dc9eb983fb281638cd27522866b30</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -2437,7 +2437,7 @@ configuration overrides are rejected. Missing action acknowledgements cannot
 pass. If process or state cleanup is incomplete, the runtime lock remains:
 inspect owned processes, close the pilot window and regenerate the dedicated
 runtime before removing its lock and retrying. Signal cleanup has a bounded
-25-second CLI budget, including the 15-second state-restoration budget.</p>
+35-second CLI budget, including the 30-second state-restoration budget.</p>
 <p>Run from an authorized, pinned engine checkout:</p>
 <pre><code class="language-sh">bun run ui-eval wechat-pilot doctor --project-root /path/to/candidate
 bun run ui-eval wechat-pilot probe --project-root /path/to/candidate

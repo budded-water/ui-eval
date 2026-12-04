@@ -28,7 +28,7 @@ configuration overrides are rejected. Missing action acknowledgements cannot
 pass. If process or state cleanup is incomplete, the runtime lock remains:
 inspect owned processes, close the pilot window and regenerate the dedicated
 runtime before removing its lock and retrying. Signal cleanup has a bounded
-25-second CLI budget, including the 15-second state-restoration budget.
+35-second CLI budget, including the 30-second state-restoration budget.
 
 Run from an authorized, pinned engine checkout:
 

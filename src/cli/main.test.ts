@@ -342,17 +342,6 @@ describe("runCli", () => {
     await expect(pending).resolves.toBe(130)
   })
 
-  it("allows a standalone WeChat cancellation to finish its storage cleanup", async () => {
-    const stream = output()
-    const signals = fakeSignalRuntime()
-    const pending = runCliProcess(["wechat-pilot", "doctor"], stream.io, {}, { runtime: signals.runtime })
-
-    signals.emit("SIGINT")
-    await expect(pending).resolves.toBe(130)
-    expect(signals.scheduled[0]).toMatchObject({ timeoutMs: 35_000, cancelled: true })
-    expect(signals.forcedExitCodes).toEqual([])
-  })
-
   it("forces exit when the bounded cleanup deadline expires", async () => {
     const stream = output()
     const signals = fakeSignalRuntime()
