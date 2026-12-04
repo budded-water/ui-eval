@@ -152,7 +152,7 @@ describe("integration handoff verification", () => {
     await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
   })
 
-  it("requires a recovery witness and an inconclusive adapter report before a native retry", async ({ onTestFinished }) => {
+  it("requires the recovery witness and attempt reports dictated by the observed stages", async ({ onTestFinished }) => {
     const expected = await fixture(onTestFinished, "native-pilot")
     const { result, suite } = expected
     suite.recovery = { maxAttempts: 2, context: { command: "node", args: [], timeoutMs: 1000 } }
@@ -179,6 +179,15 @@ describe("integration handoff verification", () => {
     await writeIntegrationArtifacts(result, expected.projectRoot)
     await expect(verifyIntegrationHandoff(result, expected)).resolves.toMatchObject({ result })
     delete result.recoveryContextDigest
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
+    result.stages.find(({ id }) => id === "recovery-context-before")!.status = "pass"
+    await writeIntegrationArtifacts(result, expected.projectRoot)
+    await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unexpected recovery context/)
+    result.recoveryContextDigest = `sha256:${"c".repeat(64)}`
+    stage.reports = [{ ...stage.attempts[0].reports[0], status: "pass" }]
+    stage.status = "pass"
+    delete stage.attempts
     await writeIntegrationArtifacts(result, expected.projectRoot)
     await expect(verifyIntegrationHandoff(result, expected)).rejects.toThrow(/unauthorized scenario recovery/)
   })

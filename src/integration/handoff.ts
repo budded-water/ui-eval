@@ -44,18 +44,22 @@ function verifyRecoveryScope(result: IntegrationResult, expected: IntegrationHan
   const { suite, resume } = expected
   const recoveryStarted = result.stages.some((stage) => stage.kind === "check" &&
     stage.id === "recovery-context-before" && stage.status === "pass")
+  const recoveryFinished = result.stages.some((stage) => stage.kind === "check" &&
+    stage.id === "recovery-context-after" && stage.status === "pass")
   if ((!suite.recovery && (resume || result.resumedFrom || result.recoveryContextDigest)) ||
     ((result.resumedFrom || recoveryStarted) && result.resumedFrom !== resume) ||
-    (result.resumedFrom && !result.recoveryContextDigest)) {
+    ((result.resumedFrom || recoveryStarted || recoveryFinished) && !result.recoveryContextDigest)) {
     throw new Error("Integration handoff contains unexpected recovery context")
   }
   const scenarios = new Map(suite.scenarios.map((scenario) => [scenario.id, scenario]))
   for (const stage of result.stages) {
     if (stage.kind !== "scenario") continue
     const mayReplay = !!suite.recovery && scenarios.get(stage.id)?.replaySafe === true
+    const missingAttempts = suite.recovery && !stage.reusedFrom && !stage.attempts &&
+      ["pass", "fail", "needs-review"].includes(stage.status)
     const invalidRetry = stage.attempts?.slice(0, -1).some(({ reports }) =>
       reports.length !== 1 || reports[0].status !== "inconclusive")
-    if ((stage.reusedFrom &&
+    if (missingAttempts || (stage.reusedFrom &&
       (!mayReplay || !result.recoveryContextDigest || stage.reusedFrom !== result.resumedFrom)) ||
       (stage.attempts && (!suite.recovery || invalidRetry ||
         (stage.attempts.length > 1 && !result.recoveryContextDigest) ||
