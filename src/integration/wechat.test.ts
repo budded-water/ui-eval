@@ -124,14 +124,37 @@ describe("WeChat integration capabilities", () => {
     expect(report).toMatchObject({ status: "inconclusive", cleanup: "incomplete", screenshots: [] })
 
     const retryDriver = vi.fn<CommandRunner>()
+    await rm(join(root, ".ui-eval/runtime/miniprogram/app.js"))
     const retry = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, {
       source, command, verifyEngine: async () => {},
       wechat: (options) => evaluateWechatPilot(options, { source, command: retryDriver }),
     })
     expect(retry.exitCode).toBe(2)
-    expect(retry.stages.find((stage) => stage.kind === "scenario")?.cleanupSettled).toBe(false)
+    expect(retry.stages).toContainEqual(expect.objectContaining({ status: "inconclusive", cleanupSettled: false }))
+    expect(retry.stages.find((stage) => stage.kind === "scenario")?.status).toBe("not-run")
     expect(command).not.toHaveBeenCalled()
     expect(retryDriver).not.toHaveBeenCalled()
     expect(await readFile(join(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "utf8")).toBe(executionId)
+  })
+
+  it("checks again before after-checks when preparation left a runtime lock", async () => {
+    const root = await fixture()
+    const suitePath = join(root, "ui-eval/integrations/smoke.json")
+    const suite = JSON.parse(await readFile(suitePath, "utf8"))
+    suite.prepare = { command: "prepare", args: [], timeoutMs: 1000 }
+    suite.checks = [{ id: "after", phase: "after", dimension: "api", failureOutcome: "candidate", command: "after", args: [], timeoutMs: 1000 }]
+    await writeFile(suitePath, JSON.stringify(suite))
+    const command = vi.fn(async () => {
+      await writeFile(join(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "unsettled-runtime", { flag: "wx" })
+      return { exitCode: 1, stdout: "", stderr: "" }
+    })
+    const wechat = vi.fn()
+    const result = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, { source, command, wechat, verifyEngine: async () => {} })
+
+    expect(result.exitCode).toBe(2)
+    expect(command).toHaveBeenCalledTimes(1)
+    expect(wechat).not.toHaveBeenCalled()
+    expect(result.stages).toContainEqual(expect.objectContaining({ status: "inconclusive", cleanupSettled: false }))
+    expect(result.stages.find((stage) => stage.id === "after")?.status).toBe("not-run")
   })
 })

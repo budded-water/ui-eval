@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="ea7821cce255d64a5e40aaa3d4acb1f3ebc82f0d86041053e37719d0e09eac9e">
+  <meta name="source-sha256" content="6d302ce2ded4dc0cb0777190269aced969b7c0845b3a9163a6d4dcdd3478f6b5">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: ea7821cce255d64a5e40aaa3d4acb1f3ebc82f0d86041053e37719d0e09eac9e</footer>
+        <footer>Source set SHA-256: 6d302ce2ded4dc0cb0777190269aced969b7c0845b3a9163a6d4dcdd3478f6b5</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -2485,8 +2485,9 @@ official simulator refresh, and checks the new App generation and selected
 storage in the same runtime call before the scenario&#39;s mocks and steps. Missing
 restart or storage evidence stops capture. Pending confirmation, cancellation,
 or a refresh that remains unconfirmed after the deadline leaves the runtime
-locked for recovery. Cleanup still attempts to restore the staged storage, and
-integration stops before after-checks while the refresh is unsettled.</p>
+locked for recovery. The adapter has a separate, 30-second budget to restore
+declared storage and mocks. Integration checks for a retained lock before
+preparation and after-checks.</p>
 <h2>Diagnose before accepting</h2>
 <p><code>doctor</code> checks CLI readiness only. <code>probe</code> reads the current page and storage-key
 count from an already-open synthetic runtime. It uses the runtime lock and

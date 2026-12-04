@@ -499,6 +499,22 @@ describe("WeChat pilot acceptance", () => {
     expect(renderWechatReport(legacy)).not.toContain("Driver timing by phase and tool")
     expect(renderWechatReport(legacy)).not.toContain("Step elapsed")
   })
+  it("allows subsequent storage restoration after a slow cleanup call", async () => {
+    const root = await fixture(), driver = fakeDriver()
+    let now = Date.now()
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now)
+    const command: CommandRunner = (binary, args, options) => {
+      if (args.includes("restore")) now += 16_000
+      return driver.command(binary, args, options)
+    }
+    try {
+      const { result } = await evaluateWechatPilot({ projectRoot: root, scenario: "login" }, { source, command })
+      expect(result).toMatchObject({ status: "passed", cleanup: "completed" })
+      expect(driver.storage.get("pilot-market")).toBe("FRA")
+    } finally {
+      clock.mockRestore()
+    }
+  })
   it("classifies an observed assertion mismatch as a product failure with missing later evidence", async () => {
     const output = await evaluateWechatPilot({ projectRoot: await fixture(), scenario: "login" }, { command: fakeDriver({ text: "Wrong page" }).command, source })
     expect(output.result.status).toBe("failed")

@@ -4,7 +4,7 @@ import { resolve } from "node:path"
 import { canonicalDigest } from "../contracts/canonical-json"
 import { hasIncompleteCleanup, IncompleteCleanupError } from "../runtime/cleanup"
 import { collectSourceRevision } from "../orchestrator/identity"
-import { containedPath, loadWechatProject, loadWechatScenario, type WechatPilotScenario } from "./config"
+import { containedPath, loadWechatProject, loadWechatScenario, WECHAT_RUNTIME_LOCK, type WechatPilotScenario } from "./config"
 import { record, WechatDriver, WechatDriverError, type CommandRunner } from "./driver"
 import { boundedFile, fingerprintRuntime, inspectWechatPng } from "./evidence"
 import { writeWechatReport, type WechatPilotResult } from "./report"
@@ -59,7 +59,7 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
   const executionId = randomUUID()
   const directory = await containedPath(root, `.ui-eval/wechat-runs/${executionId}`, true)
   const runtime = await containedPath(root, project.runtimeProject)
-  const lockPath = resolve(runtime, ".ui-eval-pilot.lock")
+  const lockPath = resolve(runtime, WECHAT_RUNTIME_LOCK)
   try {
     await writeFile(lockPath, executionId, { flag: "wx", mode: 0o600 })
   } catch (error) {

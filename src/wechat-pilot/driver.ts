@@ -3,6 +3,8 @@ import type { WechatPilotProject } from "./config"
 import { hasIncompleteCleanup } from "../runtime/cleanup"
 import type { WechatDriverTiming } from "./report"
 
+export const WECHAT_CLEANUP_TIMEOUT_MS = 30_000
+
 export type WechatFailureCode = "command-failed" | "automator-timeout" | "invalid-envelope" | "response-binding" | "authorization-pending" | "action-unconfirmed" | "deadline"
 export interface WechatFailure {
   phase: "readiness" | "open" | "state" | "action" | "evidence" | "cleanup"
@@ -49,7 +51,7 @@ export class WechatDriver {
     private readonly signal?: AbortSignal,
   ) { this.deadline = Date.now() + project.timeoutMs }
   async call(tool: string, args: readonly string[] = [], cleanup = false, maxWaitMs = 30000): Promise<unknown> {
-    if (cleanup) this.cleanupDeadline ??= Date.now() + 15000
+    if (cleanup) this.cleanupDeadline ??= Date.now() + WECHAT_CLEANUP_TIMEOUT_MS
     const remaining = (cleanup ? this.cleanupDeadline! : this.deadline) - Date.now()
     if (!/^[a-z_]{1,80}$/.test(tool)) throw new WechatDriverError("Invalid WeChat tool name")
     const stateTool = ["automation_wx_api", "automation_evaluate", "simulator_refresh"].includes(tool)

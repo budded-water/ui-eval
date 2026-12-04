@@ -5,6 +5,8 @@ import { canonicalDigest } from "../contracts/canonical-json"
 import { collectSourceRevision } from "../orchestrator/identity"
 import { evaluateScenario } from "../orchestrator/evaluate"
 import { evaluateWechatPilot } from "../wechat-pilot/run"
+import { assertWechatRuntimeUnlocked } from "../wechat-pilot/config"
+import { WECHAT_CLEANUP_TIMEOUT_MS } from "../wechat-pilot/driver"
 import { evaluateNativePilot } from "../native-pilot/run"
 import { runCommand } from "../runtime/command"
 import { hasIncompleteCleanup } from "../runtime/cleanup"
@@ -148,6 +150,7 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
     if (verificationPlan) await atomicWriteFile(resolve(directory, "verification-plan.json"), Buffer.from(`${JSON.stringify(verificationPlan, null, 2)}\n`))
     await execute(engineBefore, () => (deps.verifyEngine ?? verifyEnginePin)(pin, options.signal))
     if (!stopped) await execute(sourceBefore, async () => {
+      if (suite.adapter === "wechat-pilot") await assertWechatRuntimeUnlocked(root)
       result.source = await (deps.source ?? collectSourceRevision)(root)
       result.sourceDigest = canonicalDigest(result.source)
       await verifyPlanSnapshot()
@@ -216,7 +219,8 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
               if (canonicalDigest(await verify()) !== canonicalDigest(validated)) throw new Error("Original adapter evidence changed after acceptance checks")
             }])
             return validated
-          }, config.timeoutMs, activeSignal, deps.cleanupTimeoutMs)
+          }, config.timeoutMs, activeSignal,
+          deps.cleanupTimeoutMs ?? (suite.adapter === "wechat-pilot" ? WECHAT_CLEANUP_TIMEOUT_MS + 5_000 : undefined))
           entry.reports = reports
           entry.status = statusForExit(integrationExitCode(reports.map((report) => ({ ...entry, status: report.status }))))
           entry.reason = "Derived from validated canonical adapter reports"
@@ -242,6 +246,10 @@ export async function runIntegrationSuite(options: IntegrationOptions, deps: Int
           options.onProgress?.(`Native ${config.id}: retry ${attempt + 2}/${maxAttempts} after inconclusive evidence`)
         }
         if (entry.attempts) entry.durationMs = entry.attempts.reduce((sum, attempt) => sum + attempt.durationMs, 0)
+      }
+      if (cleanupSettled && after.length && result.sourceDigest && suite.adapter === "wechat-pilot") {
+        try { await assertWechatRuntimeUnlocked(root) }
+        catch (error) { await execute(sourceAfter, async () => { throw error }) }
       }
       for (const entry of after) {
         if (!cleanupSettled || !result.sourceDigest || session?.signal.aborted) break
