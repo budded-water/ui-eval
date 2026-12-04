@@ -213,6 +213,9 @@ describe("integration handoff verification", () => {
     const json = await readFile(summaryPath, "utf8")
     await writeFile(summaryPath, json.replace("{\n", '{\n  "status": "fail",\n'))
     await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/JSON/)
+    const { kind, ...rest } = expected.result
+    await writeFile(summaryPath, JSON.stringify({ ...rest, kind }, null, 2) + "\n")
+    await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/JSON/)
     await writeFile(summaryPath, JSON.stringify({ ...expected.result, durationMs: 456 }))
     await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/JSON/)
     await writeFile(summaryPath, Buffer.alloc(MAX_INTEGRATION_SUMMARY_BYTES + 1))
@@ -231,7 +234,7 @@ describe("integration handoff verification", () => {
     const offset = bytes.indexOf(replacement)
     expect(offset).toBeGreaterThan(0)
     await writeFile(path, Buffer.concat([bytes.subarray(0, offset), Buffer.of(0xff), bytes.subarray(offset + replacement.length)]))
-    await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/utf-8/i)
+    await expect(verifyIntegrationHandoff(expected.result, expected)).rejects.toThrow(/JSON summary/)
   })
 
   it("publishes neither projection when the rendered HTML exceeds the shared byte limit", async ({ onTestFinished }) => {

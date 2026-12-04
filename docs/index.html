@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="5d13f26573882755d8488c9677f1ce903333a2421eb8f86a4f97bc601b2d9fbf">
+  <meta name="source-sha256" content="f7062d0573627e35eb8ffcdec6245ea16fa543d856e2a21627d9dc2aa90a1014">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 5d13f26573882755d8488c9677f1ce903333a2421eb8f86a4f97bc601b2d9fbf</footer>
+        <footer>Source set SHA-256: f7062d0573627e35eb8ffcdec6245ea16fa543d856e2a21627d9dc2aa90a1014</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -2353,8 +2353,8 @@ envelope has no handoff to verify.</p>
 <p>The verifier checks the invocation, reviewed plan and command evidence levels,
 replay scope and prior attempt reports, and all mandatory stages and their
 failure classifications. A passed source stage must have recorded provenance.
-It accepts the exact UTF-8 JSON
-serialization and canonical HTML at the
+It requires the observed result&#39;s writer-formatted UTF-8 JSON bytes and
+canonical HTML at the
 engine-owned paths. Publication and verification limit each file to 16 MiB.
 An oversized pair cannot be published as a completed handoff. The verifier returns the
 validated <code>result</code> and the <code>jsonDigest</code> and <code>htmlDigest</code> of the observed bytes.

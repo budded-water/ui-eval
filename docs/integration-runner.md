@@ -260,8 +260,8 @@ envelope has no handoff to verify.
 The verifier checks the invocation, reviewed plan and command evidence levels,
 replay scope and prior attempt reports, and all mandatory stages and their
 failure classifications. A passed source stage must have recorded provenance.
-It accepts the exact UTF-8 JSON
-serialization and canonical HTML at the
+It requires the observed result's writer-formatted UTF-8 JSON bytes and
+canonical HTML at the
 engine-owned paths. Publication and verification limit each file to 16 MiB.
 An oversized pair cannot be published as a completed handoff. The verifier returns the
 validated `result` and the `jsonDigest` and `htmlDigest` of the observed bytes.

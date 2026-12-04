@@ -141,13 +141,11 @@ export async function verifyIntegrationHandoff(
     readSummary(root, input.summaryPath),
     readSummary(root, input.summaryHtmlPath),
   ])
-  const persisted: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(json))
-  assertIntegrationResult(persisted)
-  if (!json.equals(serializeIntegrationSummary(persisted)) || canonicalDigest(persisted) !== canonicalDigest(input)) {
+  if (!json.equals(serializeIntegrationSummary(input))) {
     throw new Error("Integration JSON summary differs from the observed result")
   }
-  if (!html.equals(Buffer.from(renderIntegrationHtml(persisted, root)))) {
+  if (!html.equals(Buffer.from(renderIntegrationHtml(input, root)))) {
     throw new Error("Integration HTML summary differs from the canonical JSON")
   }
-  return { result: persisted, jsonDigest: digest(json), htmlDigest: digest(html) }
+  return { result: input, jsonDigest: digest(json), htmlDigest: digest(html) }
 }
