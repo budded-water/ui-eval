@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -53,7 +53,7 @@ describe("WeChat integration capabilities", () => {
     expect(reports[0].capabilities).toContainEqual(expect.objectContaining({ dimension: "Runtime / network / design / real device", status: "unsupported" }))
     expect(await readFile(result.summaryHtmlPath, "utf8")).toContain("Experimental WeChat DevTools evidence only")
   })
-  it("stops after incomplete runtime cleanup even when an adapter report was published", async () => {
+  it.each(["available", "missing"])("stops after incomplete cleanup when the HTML report is %s", async (html) => {
     const root = await fixture()
     const command = vi.fn()
     const path = join(root, "ui-eval/integrations/smoke.json")
@@ -65,13 +65,14 @@ describe("WeChat integration capabilities", () => {
         const output = await evaluateWechatPilot(options, { source, command: driver() })
         output.result.status = "inconclusive"; output.result.cleanup = "incomplete"
         await writeFile(output.reportPath, JSON.stringify(output.result))
+        if (html === "missing") await rm(output.htmlPath)
         return output
       },
     })
     expect(result.exitCode).toBe(2); expect(command).not.toHaveBeenCalled()
     expect(result.stages.find((stage) => stage.kind === "scenario")?.cleanupSettled).toBe(false)
   })
-  it("skips after-checks when a scenario deadline interrupts a dispatched simulator refresh", async () => {
+  it.each(["deadline", "report write"])("skips after-checks on an unsettled refresh after %s failure", async (failure) => {
     const root = await fixture()
     const command = vi.fn()
     const suitePath = join(root, "ui-eval/integrations/smoke.json")
@@ -88,10 +89,17 @@ describe("WeChat integration capabilities", () => {
     const base = driver()
     let refreshDispatched = false
     let storageRestored = false
-    const adapterCommand: CommandRunner = (binary, args, options) => {
+    const adapterCommand: CommandRunner = async (binary, args, options) => {
       const tool = args[2]
       if (tool === "simulator_refresh") {
         refreshDispatched = true
+        if (failure === "report write") {
+          const runs = join(root, ".ui-eval/wechat-runs")
+          const [run] = await readdir(runs)
+          await mkdir(join(runs, run, "report.html"))
+          const result = { status: "pending", taskId: "refresh-confirmation" }
+          return { exitCode: 0, stdout: JSON.stringify({ ok: true, tool, clientName: args[1], result }), stderr: "" }
+        }
         const signal = options.signal!
         return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }))
       }
@@ -99,7 +107,7 @@ describe("WeChat integration capabilities", () => {
       const result = tool === "automation_evaluate" ? { success: true, result: { result: true } }
         : args.includes("getStorageInfoSync") ? { success: true, result: { keys: [] } } : undefined
       if (!result) return base(binary, args, options)
-      return Promise.resolve({ exitCode: 0, stdout: JSON.stringify({ ok: true, tool, clientName: args[1], result }), stderr: "" })
+      return { exitCode: 0, stdout: JSON.stringify({ ok: true, tool, clientName: args[1], result }), stderr: "" }
     }
     const result = await runIntegrationSuite({ projectRoot: root, suite: "smoke" }, {
       source, command, verifyEngine: async () => {},

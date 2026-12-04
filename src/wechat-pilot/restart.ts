@@ -33,8 +33,10 @@ export async function restartWechatApp(driver: WechatDriver, projectArgs: string
     }) };
   }`
   signal?.throwIfAborted()
+  let refreshAcknowledged = false
   try {
     await driver.call("simulator_refresh", projectArgs, false, 5000)
+    refreshAcknowledged = true
     const deadline = performance.now() + 18000
     for (let remaining = deadline - performance.now(); remaining >= 1; remaining = deadline - performance.now()) {
       signal?.throwIfAborted()
@@ -54,6 +56,7 @@ export async function restartWechatApp(driver: WechatDriver, projectArgs: string
     }
     throw new WechatDriverError("No new WeChat App generation after refreshing the simulator")
   } catch (error) {
+    if (!refreshAcknowledged && error instanceof WechatDriverError && error.failureCode === "deadline") throw error
     const unsettled = new IncompleteCleanupError("WeChat App refresh could still be pending")
     throw new AggregateError([error, unsettled], unsettled.message, { cause: error })
   }

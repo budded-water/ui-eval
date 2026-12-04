@@ -115,18 +115,18 @@ export async function webIntegrationEvidence(root: string, suite: WebEvidenceSco
 
 export async function wechatIntegrationEvidence(root: string, suite: IntegrationSuite, scenarioId: string, output: Awaited<ReturnType<typeof evaluateWechatPilot>>, sourceDigest: string): Promise<IntegrationStage["reports"]> {
   const result = output.result
+  if (result.cleanup !== "completed") throw new IncompleteCleanupError("WeChat runtime cleanup is incomplete")
   assertSafeSegment(result.executionId, "executionId")
   const pair = await reportPair(root, resolve(root, ".ui-eval/wechat-runs", result.executionId), output.reportPath, output.htmlPath)
   const persisted = pair.json
   if (!Value.Check(WechatPilotResultSchema, persisted) || canonicalDigest(persisted) !== canonicalDigest(result) ||
     result.projectId !== suite.projectId || result.scenarioId !== scenarioId || result.sourceDigest !== sourceDigest) throw new Error("WeChat result is foreign or contradicts its canonical report")
-  if (result.cleanup !== "completed") throw new IncompleteCleanupError("WeChat runtime cleanup is incomplete")
   const project = await loadWechatProject(root)
   const scenario = await loadWechatScenario(root, project, scenarioId)
   if (project.projectId !== suite.projectId || result.planDigest !== canonicalDigest({ project, scenario })) throw new Error("WeChat result does not match the declared plan")
   if (result.status === "passed") {
     const checkpoints = scenario.steps.flatMap((step) => step.action === "screenshot" ? [step.checkpointId] : [])
-    if (result.cleanup !== "completed" || result.steps.length !== scenario.steps.length ||
+    if (result.steps.length !== scenario.steps.length ||
       result.steps.some((step, index) => step.index !== index || step.action !== scenario.steps[index].action || step.status !== "passed") ||
       result.assertions.failed !== 0 || result.assertions.passed !== scenario.steps.filter((step) => ["assertText", "assertPage"].includes(step.action)).length ||
       result.screenshots.length !== checkpoints.length || new Set(result.screenshots.map((shot) => shot.checkpointId)).size !== checkpoints.length) throw new Error("WeChat pass is missing declared evidence")

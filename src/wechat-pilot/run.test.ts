@@ -225,6 +225,30 @@ describe("WeChat pilot acceptance", () => {
     expect(await readFile(resolve(root, project.runtimeProject, ".ui-eval-pilot.lock"), "utf8")).toBe(result.executionId)
   })
 
+  it("releases the runtime lock when the deadline expires before refresh dispatch", async () => {
+    const root = await fixture(), driver = fakeDriver()
+    await writeFile(resolve(root, "ui-eval/login.json"), JSON.stringify({ ...scenario, restartAppAfterStorage: ["pilot-market"] }))
+    let now = Date.now()
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now)
+    const command: CommandRunner = (binary, args, options) => {
+      if (args[2] !== "automation_evaluate") return driver.command(binary, args, options)
+      now += project.timeoutMs + 1
+      const result = { success: true, result: { result: true } }
+      return Promise.resolve({ exitCode: 0, stderr: "", stdout: JSON.stringify({ ok: true, tool: args[2], clientName: args[1], result }) })
+    }
+    try {
+      const { result } = await evaluateWechatPilot({ projectRoot: root, scenario: "login" }, { source, command })
+      expect(result).toMatchObject({ status: "inconclusive", cleanup: "completed", screenshots: [] })
+      expect(result.diagnostics?.[0]).toMatchObject({ tool: "simulator_refresh", code: "deadline" })
+    } finally {
+      clock.mockRestore()
+    }
+    expect(driver.calls).not.toContain("simulator_refresh")
+    expect(driver.calls).not.toContain("automation_navigate")
+    expect(driver.storage.get("pilot-market")).toBe("FRA")
+    await expect(readFile(resolve(root, project.runtimeProject, ".ui-eval-pilot.lock"))).rejects.toMatchObject({ code: "ENOENT" })
+  })
+
   it("reuses a matching open runtime and still restores scenario storage", async () => {
     const root = await fixture(), driver = fakeDriver()
     const digest = await fingerprintRuntime(root, await loadWechatProject(root))
