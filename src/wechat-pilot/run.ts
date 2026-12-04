@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { rm, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
+import { isDeepStrictEqual } from "node:util"
 import { canonicalDigest } from "../contracts/canonical-json"
 import { hasIncompleteCleanup } from "../runtime/cleanup"
 import { collectSourceRevision } from "../orchestrator/identity"
@@ -8,7 +9,7 @@ import { containedPath, loadWechatProject, loadWechatScenario, type WechatPilotS
 import { record, WechatDriver, WechatDriverError, type CommandRunner } from "./driver"
 import { boundedFile, fingerprintRuntime, inspectWechatPng } from "./evidence"
 import { writeWechatReport, type WechatPilotResult } from "./report"
-import { restartWechatApp } from "./restart"
+import { readWechatLaunchStorage, restartWechatApp } from "./restart"
 
 export interface WechatOptions { projectRoot: string; driver?: string; signal?: AbortSignal }
 export interface WechatDependencies { command?: CommandRunner; source?: typeof collectSourceRevision }
@@ -137,15 +138,12 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
     }
     if (scenario.restartAppAfterStorage) {
       await restartWechatApp(driver, projectArgs, options.signal)
-      const keys = await readStorageKeys()
       const requiredAfterRestart = new Set(scenario.restartAppAfterStorage)
-      for (const entry of scenario.storage) {
-        if (!requiredAfterRestart.has(entry.key)) continue
-        const present = Object.hasOwn(entry, "value")
-        if (keys.has(entry.key) !== present ||
-          (present && canonicalDigest(await wx("getStorageSync", [entry.key])) !== canonicalDigest(entry.value))) {
-          throw new WechatDriverError("Declared storage did not survive the WeChat App restart")
-        }
+      const selected = scenario.storage.filter(({ key }) => requiredAfterRestart.has(key))
+      const expected = selected.map((entry) => Object.hasOwn(entry, "value") ? { present: true, value: entry.value } : { present: false })
+      const observed = await readWechatLaunchStorage(driver, projectArgs, selected.map(({ key }) => key))
+      if (!isDeepStrictEqual(observed, expected)) {
+        throw new WechatDriverError("Declared storage did not survive the WeChat App restart")
       }
     }
     for (const mock of scenario.mocks) {
@@ -197,7 +195,8 @@ export async function evaluateWechatPilot(options: WechatOptions & { scenario: s
       result.reason = error.message
     } else {
       result.reason = "WeChat driver, state setup or required evidence was unavailable or invalid."
-      if (error instanceof WechatDriverError && error.pendingTaskId) result.pendingTaskId = error.pendingTaskId
+      const driverError = unresolvedProcess && error instanceof AggregateError ? error.cause : error
+      if (driverError instanceof WechatDriverError && driverError.pendingTaskId) result.pendingTaskId = driverError.pendingTaskId
     }
   } finally {
     finishStepTiming()

@@ -82,10 +82,11 @@ lifecycle to read its declared storage. List the declared storage keys that
 must retain their staged values or absence after launch. Startup may update
 other declared keys, such as caches. The adapter stages storage, requests an
 official simulator refresh, and checks a fresh App generation with a bounded
-in-memory marker. It rechecks the selected keys before applying the scenario's
-mocks and running its steps.
-A refresh acknowledgement alone is insufficient. Missing restart or storage
-evidence stops capture and triggers the existing state cleanup.
+in-memory marker. It reads the selected keys and values together before applying
+the scenario's mocks and running its steps. Missing restart or storage evidence
+stops capture. If a requested refresh may still complete after the bounded
+wait or cancellation, cleanup attempts to restore storage and retains the
+runtime lock for inspected recovery.
 
 ## Diagnose before accepting
 

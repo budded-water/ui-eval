@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="8342323b09b43e5c85f4993e9705ded30cf4a52acaf03ec8858e44893de991ff">
+  <meta name="source-sha256" content="d67e2c05b51fd64e7e86eab71eb4754ee0a9d587adf1cc7114532c0c764f00ea">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 8342323b09b43e5c85f4993e9705ded30cf4a52acaf03ec8858e44893de991ff</footer>
+        <footer>Source set SHA-256: d67e2c05b51fd64e7e86eab71eb4754ee0a9d587adf1cc7114532c0c764f00ea</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -1242,9 +1242,10 @@ the pilot&#39;s own geolocation mock is restored. Failed restoration invalidates
 acceptance and retains the runtime lock for inspected recovery. Unresolved
 owned-process cleanup also quarantines the runtime. Private DevTools config
 overrides are rejected; compiled files must stay inside the dedicated runtime.
-The opt-in App restart uses a fixed driver expression with an ephemeral random
-marker. Scenario values cannot supply executable code and restart readback
-compares selected declared storage without adding its values to reports.
+The opt-in App restart uses fixed driver expressions with an ephemeral random
+marker and JSON-encoded storage keys. Restart readback compares one snapshot of
+selected keys and values. Storage values appear in neither executable code nor
+reports. An unsettled refresh retains the runtime lock.
 A per-runtime lock prevents overlapping pilot runs in that runtime;
 it does not exclude manual IDE actions or other automation clients.
 Raw driver logs and original storage values are not persisted in reports.
@@ -2481,10 +2482,11 @@ lifecycle to read its declared storage. List the declared storage keys that
 must retain their staged values or absence after launch. Startup may update
 other declared keys, such as caches. The adapter stages storage, requests an
 official simulator refresh, and checks a fresh App generation with a bounded
-in-memory marker. It rechecks the selected keys before applying the scenario&#39;s
-mocks and running its steps.
-A refresh acknowledgement alone is insufficient. Missing restart or storage
-evidence stops capture and triggers the existing state cleanup.</p>
+in-memory marker. It reads the selected keys and values together before applying
+the scenario&#39;s mocks and running its steps. Missing restart or storage evidence
+stops capture. If a requested refresh may still complete after the bounded
+wait or cancellation, cleanup attempts to restore storage and retains the
+runtime lock for inspected recovery.</p>
 <h2>Diagnose before accepting</h2>
 <p><code>doctor</code> checks CLI readiness only. <code>probe</code> reads the current page and storage-key
 count from an already-open synthetic runtime. It uses the runtime lock and
