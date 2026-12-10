@@ -33,6 +33,36 @@ documentation uses relevant document checks. Record omissions with reasons, neve
 drop necessary checks because environments are unavailable, and record mid-task
 planning honestly in `planningContext`. Plan quality remains a trusted decision.
 
+## Check screenshot scope before capture
+
+Choose checkpoints that prove the visible change or a required visual
+regression. Keep the navigation and assertions needed to reach those states.
+For a focused change, select a scenario whose screenshot steps match the planned
+checkpoints. Use the reviewed broader scenario when the full journey itself
+needs visual coverage.
+
+For WeChat DevTools and iOS Simulator pilot scenarios, the shared CLI can check
+this match before the project's build or simulator command:
+
+```sh
+bun run ui-eval check-screenshots confirm --adapter wechat-pilot \
+  --project-root /path/to/candidate --checkpoint waiting --checkpoint finished
+```
+
+Use `--adapter native-pilot` for an iOS Simulator scenario. Supply at least one
+checkpoint. IDs must be unique and their argument order does not matter. Exit 0
+means the expected IDs match the selected scenario's declared screenshot steps
+exactly. Exit 2 means the scope differs or the arguments or definitions are
+invalid. With `--format json`, a valid comparison returns the declared IDs and
+the missing and unexpected IDs, including on a mismatch.
+
+Use the command as a preflight in the consumer workflow and continue to capture
+only after it exits 0. The preflight reads the project and scenario definitions
+without building, starting a driver or producing acceptance evidence. Runtime
+validation and capture still run through the existing pilot. The comparison
+counts checkpoint IDs. An optional native companion capture or diagnostic
+image can create an additional file without adding a planned checkpoint.
+
 ## Implemented boundary
 
 Suites may reference candidate-owned `verificationPlan` files following

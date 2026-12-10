@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="db2c987d6a8db158367a216d719f2d4b968dc9eb983fb281638cd27522866b30">
+  <meta name="source-sha256" content="7fe082699aa8a6fff9e33b05440f5f893a9b9301af0c93e425f4d4d9d4558481">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: db2c987d6a8db158367a216d719f2d4b968dc9eb983fb281638cd27522866b30</footer>
+        <footer>Source set SHA-256: 7fe082699aa8a6fff9e33b05440f5f893a9b9301af0c93e425f4d4d9d4558481</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -1029,6 +1029,29 @@ or device-specific claims need that real environment. Pure logic may use L1/L2;
 documentation uses relevant document checks. Record omissions with reasons, never
 drop necessary checks because environments are unavailable, and record mid-task
 planning honestly in <code>planningContext</code>. Plan quality remains a trusted decision.</p>
+<h2>Check screenshot scope before capture</h2>
+<p>Choose checkpoints that prove the visible change or a required visual
+regression. Keep the navigation and assertions needed to reach those states.
+For a focused change, select a scenario whose screenshot steps match the planned
+checkpoints. Use the reviewed broader scenario when the full journey itself
+needs visual coverage.</p>
+<p>For WeChat DevTools and iOS Simulator pilot scenarios, the shared CLI can check
+this match before the project&#39;s build or simulator command:</p>
+<pre><code class="language-sh">bun run ui-eval check-screenshots confirm --adapter wechat-pilot \
+  --project-root /path/to/candidate --checkpoint waiting --checkpoint finished
+</code></pre>
+<p>Use <code>--adapter native-pilot</code> for an iOS Simulator scenario. Supply at least one
+checkpoint. IDs must be unique and their argument order does not matter. Exit 0
+means the expected IDs match the selected scenario&#39;s declared screenshot steps
+exactly. Exit 2 means the scope differs or the arguments or definitions are
+invalid. With <code>--format json</code>, a valid comparison returns the declared IDs and
+the missing and unexpected IDs, including on a mismatch.</p>
+<p>Use the command as a preflight in the consumer workflow and continue to capture
+only after it exits 0. The preflight reads the project and scenario definitions
+without building, starting a driver or producing acceptance evidence. Runtime
+validation and capture still run through the existing pilot. The comparison
+counts checkpoint IDs. An optional native companion capture or diagnostic
+image can create an additional file without adding a planned checkpoint.</p>
 <h2>Implemented boundary</h2>
 <p>Suites may reference candidate-owned <code>verificationPlan</code> files following
 <a href="../schemas/verification-plan.schema.json">VerificationPlan</a>. This differs from
@@ -2530,6 +2553,8 @@ failures remain failures when another applicable run lacks its observation.
 The automated result is unchanged. Aliases are self-reported, not authenticated
 identity or approval. Review exits are pass 0, fail 1 and inconclusive 2.</p>
 <h2>Reconcile a declared scope</h2>
+<p>For a focused run, use the shared <a href="verification-plans.md#check-screenshot-scope-before-capture">screenshot scope preflight</a>
+before building or opening DevTools.</p>
 <p>Track a <code>VerificationPlan</code> under <code>ui-eval/</code> before capture. A visual requirement
 names its criterion with <code>visualReview: true</code> and <code>visualReviewId</code>. Write a private
 scope containing <code>apiVersion: uieval.io/wechat-assessment-v1</code>,
@@ -2654,6 +2679,8 @@ reviewed scenarios; remote mode does not make mutating production workflows safe
         <div class="source"><span>Experimental native pilot</span><code>docs/native-pilot.md</code></div>
         <h1>Experimental native evidence pilot</h1>
 <h2>Preflight, gestures and human review</h2>
+<p>For a focused run, use the shared <a href="verification-plans.md#check-screenshot-scope-before-capture">screenshot scope preflight</a>
+before building or starting the simulator.</p>
 <p>Doctor checks writable candidate storage and requires 1 GiB free by default,
 before any Maestro command. A reviewed <code>minimumFreeBytes</code> project override may
 select 64 MiB–64 GiB. <code>NATIVE_DISK_LOW</code>, driver/version and unavailable-device

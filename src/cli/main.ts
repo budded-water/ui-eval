@@ -13,6 +13,7 @@ import { IntegrationInterruptedError, runIntegrationSuite } from "../integration
 import type { IntegrationResult } from "../integration/model"
 import { writeSupplementalReport } from "../report-html/supplemental"
 import { WECHAT_CLEANUP_SETTLE_TIMEOUT_MS } from "../runtime/cleanup"
+import { checkScreenshotsCommand } from "./screenshot-scope"
 
 const VERSION = packageJson.version
 const SIGNAL_CLEANUP_TIMEOUT_MS = 10_000
@@ -35,6 +36,8 @@ Usage:
   ui-eval doctor [--execution-profile name] [--browser-channel chrome] [--format text|json]
   ui-eval integrate <suite> [--project-root path] [--device uuid] [--resume execution-id] [--format text|json]
   ui-eval supplemental-report <record.json>
+  ui-eval check-screenshots <scenario> --adapter native-pilot|wechat-pilot
+                             --checkpoint <id> [--checkpoint <id> ...] [--project-root path] [--format text|json]
   ui-eval native-pilot doctor | evaluate <scenario> --device <uuid> [--format text|json]
   ui-eval native-pilot review --report <path> --review <id> --decision pass|fail|inconclusive --reviewer <alias> --note <observation>
   ui-eval native-pilot progress --scope <project-relative-json> [--format text|json]
@@ -401,6 +404,7 @@ export async function runCli(
       return 0
     }
     if (command === "init") return await initCommand(args, io, deps, runOptions)
+    if (command === "check-screenshots") return await checkScreenshotsCommand(args, io, runOptions.signal)
     if (command === "evaluate") {
       return await evaluateCommand(args, io, deps, runOptions)
     }
