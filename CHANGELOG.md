@@ -28,6 +28,10 @@ The source repository is public, but the project has no package release or confi
 
 ### Added
 
+- `check-screenshots` compares the expected screenshot checkpoint IDs with a
+  selected WeChat or iOS Simulator pilot scenario before runtime preparation.
+  Missing or unexpected IDs produce exit 2.
+
 - WeChat scenarios can opt into a verified App restart after staging synthetic
   storage. The pilot checks the new App generation and selected storage before
   applying mocks and collecting evidence.

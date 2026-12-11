@@ -87,11 +87,16 @@ export async function assertWechatRuntimeUnlocked(root: string): Promise<void> {
   throw new IncompleteCleanupError("WeChat runtime already has a lock; inspect the existing runtime before retrying")
 }
 
-export async function loadWechatProject(root: string): Promise<WechatPilotProject> {
+export async function loadWechatProjectDefinition(root: string): Promise<WechatPilotProject> {
   const input = await json(root, "ui-eval/wechat.json")
   if (!Value.Check(WechatPilotProjectSchema, input) || !Object.keys(input.scenarios).length) throw new Error("Invalid WeChat pilot project")
   if (input.reviews && (new Set(input.reviews.map((review) => review.id)).size !== input.reviews.length ||
     input.reviews.some((review) => !Object.hasOwn(input.scenarios, review.scenarioId)))) throw new Error("Invalid WeChat review declarations")
+  return input
+}
+
+export async function loadWechatProject(root: string): Promise<WechatPilotProject> {
+  const input = await loadWechatProjectDefinition(root)
   const runtime = await containedPath(root, input.runtimeProject)
   try {
     await lstat(resolve(runtime, "project.private.config.json"))

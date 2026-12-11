@@ -2,6 +2,9 @@
 
 ## Preflight, gestures and human review
 
+For a focused run, use the shared [screenshot scope preflight](verification-plans.md#check-screenshot-scope-before-capture)
+before building or starting the simulator.
+
 Doctor checks writable candidate storage and requires 1 GiB free by default,
 before any Maestro command. A reviewed `minimumFreeBytes` project override may
 select 64 MiB–64 GiB. `NATIVE_DISK_LOW`, driver/version and unavailable-device

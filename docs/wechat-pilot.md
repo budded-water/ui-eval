@@ -142,6 +142,9 @@ identity or approval. Review exits are pass 0, fail 1 and inconclusive 2.
 
 ## Reconcile a declared scope
 
+For a focused run, use the shared [screenshot scope preflight](verification-plans.md#check-screenshot-scope-before-capture)
+before building or opening DevTools.
+
 Track a `VerificationPlan` under `ui-eval/` before capture. A visual requirement
 names its criterion with `visualReview: true` and `visualReviewId`. Write a private
 scope containing `apiVersion: uieval.io/wechat-assessment-v1`,
