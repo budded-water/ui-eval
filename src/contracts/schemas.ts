@@ -2,6 +2,7 @@ import { Type, type TSchema } from "@sinclair/typebox"
 
 const strict = { additionalProperties: false } as const
 const nonEmpty = { minLength: 1 } as const
+export const WEB_UI_ID_BYTE_LIMIT = 256
 
 export const ContractVersionSchema = Type.Literal("uieval.io/v1alpha1")
 export const DigestSchema = Type.String({
@@ -458,7 +459,10 @@ const constraintBase = {
 
 const localConstraintBase = {
   ...constraintBase,
-  target: Type.Optional(Type.Object({ checkpointId: Type.String(nonEmpty), uiId: Type.String(nonEmpty) }, strict)),
+  target: Type.Optional(Type.Object({
+    checkpointId: Type.String(nonEmpty),
+    uiId: Type.String({ ...nonEmpty, maxLength: WEB_UI_ID_BYTE_LIMIT }),
+  }, strict)),
 }
 
 const NumericGeometryPropertySchema = Type.Exclude(AbstractPropertySchema, Type.Union([

@@ -4,8 +4,11 @@ Web capture omits overlong UI IDs and aliases shared with a sensitive subtree.
 The captured public identity cannot silently match a retained prefix or lose a
 private duplicate. A geometry constraint bound to a target requires complete
 evidence before checking uniqueness or reporting a product difference.
-Visibility includes ancestor opacity and respects top-layer roots. It does not
-attest occlusion by unrelated layers.
+Capture checks open shadow roots for identity collisions within its existing
+node budget. Unresolved shadow identity scope cannot establish an exact match.
+Shadow-root nodes are outside layout and styles capture. Visibility follows
+slotted ancestry and respects top-layer roots. It does not attest occlusion by
+unrelated layers.
 
 The supplemental report renderer reads an explicitly selected local record and
 escapes its text. The HTML references only regular PNG-named siblings of the

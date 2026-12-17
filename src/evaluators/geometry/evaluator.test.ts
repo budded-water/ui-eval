@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { GeometryEvaluatorConfig } from "../../contracts/model"
-import { validateLayoutEvidencePayload, validateStylesEvidencePayload } from "../../contracts/validation"
+import { validateGeometryEvaluatorConfig, validateLayoutEvidencePayload, validateStylesEvidencePayload } from "../../contracts/validation"
 
 import { evaluateGeometryEvidence } from "./evaluator"
 
@@ -160,6 +160,12 @@ describe("geometry evaluator", () => {
       id: "fill", kind: "value-in-set", property: "fill.color", valueSetRef: "unknown",
       target: { checkpointId: "quote-ready", uiId: "primary-action" },
     }] }, [], ["quote-ready"])).toThrow("unknown value set 'unknown'")
+  })
+
+  it("rejects a target ID that cannot fit in the UTF-8 capture budget", () => {
+    expect(() => validateGeometryEvaluatorConfig({ ...config, constraints: config.constraints.map((constraint) => ({
+      ...constraint, target: { checkpointId: "quote-ready", uiId: "界".repeat(86) },
+    })) })).toThrow("target UI ID exceeds 256 UTF-8 bytes")
   })
 
   it("counts an undecidable constraint without letting it pass", () => {

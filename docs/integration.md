@@ -346,7 +346,8 @@ background color to the approved `primary-action-color` value set at the
 }
 ```
 
-Place `data-ui-id="review-primary-action"` on the actual control. Capture
+Place `data-ui-id="review-primary-action"` on the actual document-tree control.
+Use at most 256 UTF-8 bytes. Capture
 layout and styles at the named checkpoint and use its normal assertions for
 visible copy or interaction state. Use one value per semantic role when the
 approved design specifies an exact color. Keep the reference revision and

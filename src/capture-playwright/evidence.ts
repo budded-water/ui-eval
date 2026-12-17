@@ -1,6 +1,7 @@
 import type { ConsoleMessage, Page, Request, Response } from "playwright"
 
 import { WEB_EVIDENCE_NODE_LIMIT } from "../contracts/model"
+import { WEB_UI_ID_BYTE_LIMIT } from "../contracts/schemas"
 import type {
   AssertionSpec,
   ConsoleEvidencePayload,
@@ -459,21 +460,55 @@ export async function captureDomEvidence(
     const truncated = current !== null
     const ids = new Map<Element, string>()
     elements.forEach((element, index) => ids.set(element, `node-${index}`))
-    const transparent = new Set<Element>()
+    const transparent = new Map<Element, boolean>()
     const sensitiveNodes = new Set(elements.filter((element) => element.closest(
       '[data-ui-eval-sensitive], [data-sensitive], input[type="password"]',
     )))
-    const sensitiveUiIds = new Set(Array.from(sensitiveNodes, (element) =>
+    const unavailableUiIds = new Set(Array.from(sensitiveNodes, (element) =>
       element.getAttribute("data-ui-id")?.slice(0, limits.attributeCharacters),
     ))
+    // Capture metadata for the document tree only. Shadow nodes participate in
+    // collision detection, but never become an alternative layout target.
+    const shadowRoots = elements.flatMap((element) => element.shadowRoot ? [element.shadowRoot] : [])
+    let remainingIdentityNodes = limits.nodes - elements.length
+    for (const root of shadowRoots) {
+      const shadowWalker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT)
+      let shadowNode = shadowWalker.nextNode() as Element | null
+      while (shadowNode && remainingIdentityNodes > 0) {
+        remainingIdentityNodes--
+        unavailableUiIds.add(shadowNode.getAttribute("data-ui-id")?.slice(0, limits.attributeCharacters))
+        if (shadowNode.shadowRoot) shadowRoots.push(shadowNode.shadowRoot)
+        shadowNode = shadowWalker.nextNode() as Element | null
+      }
+      if (shadowNode) {
+        remainingIdentityNodes = -1
+        break
+      }
+    }
 
     const nodes = elements.map((element) => {
       const style = getComputedStyle(element)
       const parent = element.parentElement
-      const inheritsOpacity = parent && transparent.has(parent) && !element.matches(":is(:modal, :popover-open, :fullscreen)")
-      if ((style.opacity === "0" && style.display !== "contents") || inheritsOpacity) {
-        transparent.add(element)
+      const ancestry: Element[] = []
+      let ancestor: Element | null = element
+      let isTransparent = false
+      while (ancestor) {
+        const observed = transparent.get(ancestor)
+        if (observed !== undefined) {
+          isTransparent = observed
+          break
+        }
+        ancestry.push(ancestor)
+        const renderedStyle = ancestor === element ? style : getComputedStyle(ancestor)
+        if (renderedStyle.opacity === "0" && renderedStyle.display !== "contents") {
+          isTransparent = true
+          break
+        }
+        if (ancestor.matches(":is(:modal, :popover-open, :fullscreen)")) break
+        const treeRoot = ancestor.getRootNode()
+        ancestor = ancestor.assignedSlot ?? ancestor.parentElement ?? (treeRoot instanceof ShadowRoot ? treeRoot.host : null)
       }
+      for (const node of ancestry) transparent.set(node, isTransparent)
       const rect = element.getBoundingClientRect()
       const ariaDisabled = element.getAttribute("aria-disabled") === "true"
       const disabled = "disabled" in element && Boolean((element as HTMLInputElement).disabled)
@@ -518,7 +553,7 @@ export async function captureDomEvidence(
         sensitive,
         nodeId: ids.get(element) ?? "node-unknown",
         parentNodeId: parent ? ids.get(parent) : undefined,
-        uiId: sensitiveUiIds.has(uiId) ? undefined : uiId,
+        uiId: remainingIdentityNodes < 0 || unavailableUiIds.has(uiId) ? undefined : uiId,
         testId: sensitive ? undefined : testId,
         role: sensitive ? undefined : role,
         accessibleName:
@@ -539,7 +574,7 @@ export async function captureDomEvidence(
           rect.height > 0 &&
           style.display !== "none" &&
           style.visibility === "visible" &&
-          !transparent.has(element),
+          !isTransparent,
         enabled: !disabled && !ariaDisabled,
         rect: {
           x: rect.x,
@@ -602,7 +637,7 @@ export async function captureDomEvidence(
       rect,
       computedStyle,
     }) => {
-      const safeUiId = !sensitive && uiId !== undefined && Buffer.byteLength(uiId, "utf8") <= MAX_DOM_IDENTIFIER_BYTES
+      const safeUiId = !sensitive && uiId !== undefined && Buffer.byteLength(uiId, "utf8") <= WEB_UI_ID_BYTE_LIMIT
         ? uiId
         : undefined
       const safeTestId = sensitive

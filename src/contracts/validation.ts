@@ -40,6 +40,7 @@ import {
   EvidencePayloadSchema,
   FindingSchema,
   GeometryEvaluatorConfigSchema,
+  WEB_UI_ID_BYTE_LIMIT,
   LayoutEvidencePayloadSchema,
   MOCK_SERVER_FIXTURE_LIMITS,
   MockServerFixtureConfigSchema,
@@ -850,7 +851,15 @@ export const validateDesignContract = (input: unknown): DesignContract =>
   assertSchema(DesignContractSchema, input)
 export const validateGeometryEvaluatorConfig = (
   input: unknown,
-): GeometryEvaluatorConfig => assertSchema(GeometryEvaluatorConfigSchema, input)
+): GeometryEvaluatorConfig => {
+  const config = assertSchema(GeometryEvaluatorConfigSchema, input)
+  for (const constraint of config.constraints) {
+    if ("target" in constraint && constraint.target && Buffer.byteLength(constraint.target.uiId, "utf8") > WEB_UI_ID_BYTE_LIMIT) {
+      throw new Error(`Geometry constraint '${constraint.id}' target UI ID exceeds ${WEB_UI_ID_BYTE_LIMIT} UTF-8 bytes`)
+    }
+  }
+  return config
+}
 export const validateMockServerFixtureConfig = (
   input: unknown,
 ): MockServerFixtureConfig => assertSchema(MockServerFixtureConfigSchema, input)

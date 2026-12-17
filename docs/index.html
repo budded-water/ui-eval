@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="0bf100c895e595f07578a6954c2e8bb1b36ae4a202830f8cfb2c2ef286165c51">
+  <meta name="source-sha256" content="35cacba2c10cb0559ca17b00089c96e18ea117ff1f54f138fa526e1c10894f5a">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 0bf100c895e595f07578a6954c2e8bb1b36ae4a202830f8cfb2c2ef286165c51</footer>
+        <footer>Source set SHA-256: 35cacba2c10cb0559ca17b00089c96e18ea117ff1f54f138fa526e1c10894f5a</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -1119,8 +1119,11 @@ Keep actual run outcomes in PR records rather than timeless contract prose.</p>
 The captured public identity cannot silently match a retained prefix or lose a
 private duplicate. A geometry constraint bound to a target requires complete
 evidence before checking uniqueness or reporting a product difference.
-Visibility includes ancestor opacity and respects top-layer roots. It does not
-attest occlusion by unrelated layers.</p>
+Capture checks open shadow roots for identity collisions within its existing
+node budget. Unresolved shadow identity scope cannot establish an exact match.
+Shadow-root nodes are outside layout and styles capture. Visibility follows
+slotted ancestry and respects top-layer roots. It does not attest occlusion by
+unrelated layers.</p>
 <p>The supplemental report renderer reads an explicitly selected local record and
 escapes its text. The HTML references only regular PNG-named siblings of the
 record and uses a restrictive content security policy. Keep the record and
@@ -1862,7 +1865,8 @@ background color to the approved <code>primary-action-color</code> value set at 
   &quot;target&quot;: { &quot;checkpointId&quot;: &quot;review-ready&quot;, &quot;uiId&quot;: &quot;review-primary-action&quot; }
 }
 </code></pre>
-<p>Place <code>data-ui-id=&quot;review-primary-action&quot;</code> on the actual control. Capture
+<p>Place <code>data-ui-id=&quot;review-primary-action&quot;</code> on the actual document-tree control.
+Use at most 256 UTF-8 bytes. Capture
 layout and styles at the named checkpoint and use its normal assertions for
 visible copy or interaction state. Use one value per semantic role when the
 approved design specifies an exact color. Keep the reference revision and

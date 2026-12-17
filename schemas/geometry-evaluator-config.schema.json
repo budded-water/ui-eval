@@ -245,6 +245,7 @@
                   },
                   "uiId": {
                     "minLength": 1,
+                    "maxLength": 256,
                     "type": "string"
                   }
                 }
@@ -368,6 +369,7 @@
                   },
                   "uiId": {
                     "minLength": 1,
+                    "maxLength": 256,
                     "type": "string"
                   }
                 }
@@ -474,6 +476,7 @@
                   },
                   "uiId": {
                     "minLength": 1,
+                    "maxLength": 256,
                     "type": "string"
                   }
                 }
@@ -681,6 +684,7 @@
                   },
                   "uiId": {
                     "minLength": 1,
+                    "maxLength": 256,
                     "type": "string"
                   }
                 }

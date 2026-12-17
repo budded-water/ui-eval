@@ -645,12 +645,17 @@ describe.skipIf(!browserInstalled)("Playwright Chromium capture", () => {
         <button data-ui-id="shared-id">Public</button>
         <div data-sensitive><button data-ui-id="shared-id">Private</button></div>
         <div style="opacity: 0"><button data-ui-id="transparent-child">Hidden</button>
-          <dialog><button data-ui-id="modal-action">Modal</button></dialog></div>`)
+          <dialog><button data-ui-id="modal-action">Modal</button></dialog></div>
+        <button data-ui-id="shadow-alias">Public alias</button>
+        <div id="shadow-host"><button data-ui-id="slotted-action">Slotted</button></div>`)
       await page.locator("dialog").evaluate((dialog: HTMLDialogElement) => dialog.showModal())
+      await page.locator("#shadow-host").evaluate((host) => {
+        host.attachShadow({ mode: "open" }).innerHTML = '<div style="opacity: 0"><slot></slot></div><button data-ui-id="shadow-alias">Shadow alias</button>'
+      })
       const { layout } = await captureDomEvidence(page, space)
       const buttons = layout.nodes.filter((node) => node.uiId)
       expect(buttons.map(({ uiId, visible }) => [uiId, visible])).toEqual([
-        [limitId, true], ["transparent-child", false], ["modal-action", true],
+        [limitId, true], ["transparent-child", false], ["modal-action", true], ["slotted-action", false],
       ])
     } finally {
       await browser.close()
