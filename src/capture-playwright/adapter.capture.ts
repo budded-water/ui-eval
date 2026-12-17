@@ -633,7 +633,7 @@ describe.skipIf(!browserInstalled)("Playwright Chromium capture", () => {
     }
   })
 
-  it("captures exact UI IDs without exposing sensitive aliases and measures top-layer visibility", async () => {
+  it("records exact target evidence without changing general layout identity or visibility", async () => {
     const browser = await chromium.launch()
     try {
       const page = await browser.newPage()
@@ -657,18 +657,19 @@ describe.skipIf(!browserInstalled)("Playwright Chromium capture", () => {
         host.attachShadow({ mode: "closed" }).innerHTML = '<div style="opacity: 0"><slot></slot></div>'
       })
       const { layout } = await captureDomEvidence(page, space)
-      const buttons = layout.nodes.filter((node) => node.uiId)
-      expect(buttons.map(({ uiId, visible }) => [uiId, visible])).toEqual([
-        [limitId, true], ["transparent-child", false], ["modal-action", true],
-        ["slotted-action", false], ["closed-slotted-action", false],
-      ])
+      expect(layout.nodes.find((node) => node.uiId === "modal-action")?.visible).toBe(true)
+      expect(layout.nodes.filter((node) => node.uiId === "shared-id")).toHaveLength(1)
+      expect(layout.nodes.filter((node) => node.uiId === "shadow-alias")).toHaveLength(1)
+      expect(layout.nodes.filter((node) => node.uiId === limitId)).toHaveLength(2)
+      expect(layout.nodes.filter((node) => node.targetable).map((node) => node.uiId)).toEqual([limitId])
       await page.locator("#shadow-host").evaluate((host) => {
         host.shadowRoot!.innerHTML += "<div></div>".repeat(5_000)
       })
       const incomplete = await captureDomEvidence(page, space)
       expect(incomplete.layout.nodes.length).toBeLessThan(5_000)
-      expect(incomplete.layout.truncated).toBe(true)
-      expect(incomplete.layout.nodes.some((node) => node.uiId)).toBe(false)
+      expect(incomplete.layout.truncated).toBe(false)
+      expect(incomplete.layout.nodes.some((node) => node.uiId === "shadow-alias")).toBe(true)
+      expect(incomplete.layout.nodes.some((node) => node.targetable)).toBe(false)
     } finally {
       await browser.close()
     }

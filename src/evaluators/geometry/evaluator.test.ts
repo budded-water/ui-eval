@@ -119,6 +119,7 @@ describe("geometry evaluator", () => {
   it("checks only the bound control at the bound checkpoint", () => {
     const expected = checkpoint("quote-ready", "#ffffff")
     expected.layout.nodes[0].uiId = "primary-action"
+    expected.layout.nodes[0].targetable = true
     expected.layout.nodes.push({ ...expected.layout.nodes[0], nodeId: "2", uiId: "other-action" })
     expected.styles.nodes.push({ nodeId: "2", computedStyle: { backgroundColor: "#000000" } })
     const otherState = checkpoint("before-quote", "#000000")
@@ -145,6 +146,8 @@ describe("geometry evaluator", () => {
     const evaluate = () => evaluateGeometryEvidence(scoped, [evidence]).results[0]
     expect(evaluate()).toMatchObject({ status: "invalid", invalidReason: "no-match" })
     evidence.layout.nodes[0].uiId = "primary-action"
+    expect(evaluate()).toMatchObject({ status: "invalid", invalidReason: "missing-evidence" })
+    evidence.layout.nodes[0].targetable = true
     expect(evaluateGeometryEvidence(scoped, [evidence], ["before-quote"]).results[0]).toMatchObject({ status: "invalid", invalidReason: "missing-evidence" })
     expect(evaluateGeometryEvidence(scoped, [], ["quote-ready"]).results[0]).toMatchObject({ status: "invalid", invalidReason: "missing-evidence" })
     evidence.styles.nodes[0].computedStyle.backgroundColor = "#000000"

@@ -210,6 +210,7 @@ export function normalizeWebEvidence(
         ? {}
         : { accessibleName: node.accessibleName }),
       visible: node.visible,
+      ...(node.targetable ? { targetable: true as const } : {}),
       properties,
     }
   })

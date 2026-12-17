@@ -424,7 +424,7 @@ describe("evaluateScenario", () => {
         if (evidenceState === "valid" || evidenceState === "ambiguous") {
           const checkpoint = capture.checkpoints[0]
           const record = checkpoint.evidence.find((record) => record.channel === "layout-metadata")!
-          const node = { nodeId: "one", uiId: "design-control", visible: true, rect: { x: 0, y: 0, width: 80, height: 20 } }
+          const node = { nodeId: "one", uiId: "design-control", visible: true, targetable: true, rect: { x: 0, y: 0, width: 80, height: 20 } }
           record.artifact = await context.artifactStore.put({
             schemaVersion: "uieval.layout/v1alpha1", renderSpace: checkpoint.renderSpace,
             nodes: evidenceState === "ambiguous" ? [node, { ...node, nodeId: "two" }] : [node],

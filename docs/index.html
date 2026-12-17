@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="35cacba2c10cb0559ca17b00089c96e18ea117ff1f54f138fa526e1c10894f5a">
+  <meta name="source-sha256" content="4dff115371ee6fbb65bd4796de9ad48e5e18dc3f52562dd590cdff0732d5e0b9">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 35cacba2c10cb0559ca17b00089c96e18ea117ff1f54f138fa526e1c10894f5a</footer>
+        <footer>Source set SHA-256: 4dff115371ee6fbb65bd4796de9ad48e5e18dc3f52562dd590cdff0732d5e0b9</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -586,7 +586,9 @@ network-profile, or secret providers;</li>
 <p>Geometry config supports an optional <code>target</code> for local constraints. It selects
 one checkpoint and visible runtime UI ID. Existing untargeted constraints and
 report schemas retain their behavior. Configs using the new field require a
-reader that supports it. See <a href="integration.md#84-author-the-config-and-register-the-evaluator">design token and geometry authoring</a>.</p>
+reader that supports it. The Web layout payload can carry an optional
+<code>targetable</code> marker. Older captures without it cannot satisfy a targeted
+constraint. See <a href="integration.md#84-author-the-config-and-register-the-evaluator">design token and geometry authoring</a>.</p>
 <p>Integration interruption adds diagnostic <code>partialIntegration</code> to the CLI error
 envelope after both interrupted summaries publish. It is the existing validated
 <code>IntegrationResult</code>, not a new result schema. Programmatic callers receive
@@ -1115,15 +1117,13 @@ Keep actual run outcomes in PR records rather than timeless contract prose.</p>
 <section id="security" class="document">
         <div class="source"><span>Security model</span><code>docs/security-model.md</code></div>
         <h1>Security Model</h1>
-<p>Web capture omits overlong UI IDs and aliases shared with a sensitive subtree.
-The captured public identity cannot silently match a retained prefix or lose a
-private duplicate. A geometry constraint bound to a target requires complete
-evidence before checking uniqueness or reporting a product difference.
-Capture checks open shadow roots for identity collisions within its existing
-node budget. Unresolved shadow identity scope cannot establish an exact match.
-Shadow-root nodes are outside layout and styles capture. Visibility follows
-slotted ancestry and respects top-layer roots. It does not attest occlusion by
-unrelated layers.</p>
+<p>For targeted geometry, Web capture marks a layout target only when its UI ID
+fits the evidence limit, is absent from sensitive subtrees or open shadow
+roots, and Chromium confirms visibility. The shadow identity scan is bounded.
+An exhausted scan withholds targeted observations while retaining general
+layout evidence. Shadow-root nodes are outside layout and styles capture.
+Targeting does not attest occlusion by unrelated layers. Chromium can decline
+to confirm visibility in a top layer that escapes ancestor opacity.</p>
 <p>The supplemental report renderer reads an explicitly selected local record and
 escapes its text. The HTML references only regular PNG-named siblings of the
 record and uses a restrictive content security policy. Keep the record and

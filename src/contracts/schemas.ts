@@ -1946,6 +1946,7 @@ export const LayoutEvidencePayloadSchema = Type.Object(
           parentNodeId: Type.Optional(Type.String(nonEmpty)),
           rect: RectSchema,
           visible: Type.Boolean(),
+          targetable: Type.Optional(Type.Literal(true)),
         },
         strict,
       ),

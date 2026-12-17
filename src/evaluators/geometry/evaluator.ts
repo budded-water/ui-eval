@@ -143,6 +143,10 @@ export function evaluateGeometryEvidence(
           invalidReason: matches === undefined ? "missing-evidence" : matches.length === 0 ? "no-match" : "ambiguous-target" })
         continue
       }
+      if (!matches[0].targetable) {
+        results.push({ ...missing(constraint), checkpointId, matchedNodes: 1 })
+        continue
+      }
       const result = evaluateConstraint({ ...constraint, requireMatch: true, scope: { ...constraint.scope, visibleOnly: true } }, matches, config.tokenSet)
       results.push({ ...result, checkpointId })
     } else {

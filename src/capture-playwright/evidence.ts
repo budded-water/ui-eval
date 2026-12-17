@@ -460,7 +460,6 @@ export async function captureDomEvidence(
     const truncated = current !== null
     const ids = new Map<Element, string>()
     elements.forEach((element, index) => ids.set(element, `node-${index}`))
-    const opacityState = new Map<Element, { transparent: boolean; topLayer: boolean }>()
     const sensitiveNodes = new Set(elements.filter((element) => element.closest(
       '[data-ui-eval-sensitive], [data-sensitive], input[type="password"]',
     )))
@@ -489,31 +488,6 @@ export async function captureDomEvidence(
     const nodes = elements.map((element) => {
       const style = getComputedStyle(element)
       const parent = element.parentElement
-      const ancestry: Element[] = []
-      let ancestor: Element | null = element
-      let isTransparent = false
-      let inTopLayer = false
-      while (ancestor) {
-        const observed = opacityState.get(ancestor)
-        if (observed !== undefined) {
-          isTransparent = observed.transparent
-          inTopLayer = observed.topLayer
-          break
-        }
-        ancestry.push(ancestor)
-        const renderedStyle = ancestor === element ? style : getComputedStyle(ancestor)
-        if (renderedStyle.opacity === "0" && renderedStyle.display !== "contents") {
-          isTransparent = true
-          break
-        }
-        if (ancestor.matches(":is(:modal, :popover-open, :fullscreen)")) {
-          inTopLayer = true
-          break
-        }
-        const treeRoot = ancestor.getRootNode()
-        ancestor = ancestor.assignedSlot ?? ancestor.parentElement ?? (treeRoot instanceof ShadowRoot ? treeRoot.host : null)
-      }
-      for (const node of ancestry) opacityState.set(node, { transparent: isTransparent, topLayer: inTopLayer })
       const rect = element.getBoundingClientRect()
       const ariaDisabled = element.getAttribute("aria-disabled") === "true"
       const disabled = "disabled" in element && Boolean((element as HTMLInputElement).disabled)
@@ -558,7 +532,9 @@ export async function captureDomEvidence(
         sensitive,
         nodeId: ids.get(element) ?? "node-unknown",
         parentNodeId: parent ? ids.get(parent) : undefined,
-        uiId: remainingIdentityNodes < 0 || unavailableUiIds.has(uiId) ? undefined : uiId,
+        uiId: sensitive ? undefined : uiId,
+        targetable: !sensitive && uiId !== undefined && remainingIdentityNodes >= 0 && !unavailableUiIds.has(uiId) &&
+          typeof element.checkVisibility === "function" && element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
         testId: sensitive ? undefined : testId,
         role: sensitive ? undefined : role,
         accessibleName:
@@ -578,11 +554,8 @@ export async function captureDomEvidence(
           rect.width > 0 &&
           rect.height > 0 &&
           style.display !== "none" &&
-          style.visibility === "visible" &&
-          !isTransparent &&
-          // Chromium sees closed slots, but its opacity check follows even the
-          // DOM ancestors that a known top-layer root escapes.
-          (inTopLayer || element.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
+          style.visibility !== "hidden" &&
+          style.opacity !== "0",
         enabled: !disabled && !ariaDisabled,
         rect: {
           x: rect.x,
@@ -618,7 +591,7 @@ export async function captureDomEvidence(
           ? href
           : `${window.location.origin}/__ui_eval_truncated_url__`,
       title: document.title.slice(0, limits.textCharacters),
-      truncated: truncated || remainingIdentityNodes < 0,
+      truncated,
       nodes,
     }
   }, {
@@ -628,6 +601,10 @@ export async function captureDomEvidence(
     textCharacters: MAX_DOM_TEXT_BYTES * 2,
     urlCharacters: MAX_URL_BYTES * 2,
   })
+
+  const targetableIds = new Set(snapshot.nodes
+    .filter(({ uiId, targetable }) => targetable && uiId !== undefined && Buffer.byteLength(uiId, "utf8") <= WEB_UI_ID_BYTE_LIMIT)
+    .map(({ nodeId }) => nodeId))
 
   const nodes = snapshot.nodes.map(
     ({
@@ -645,9 +622,7 @@ export async function captureDomEvidence(
       rect,
       computedStyle,
     }) => {
-      const safeUiId = !sensitive && uiId !== undefined && Buffer.byteLength(uiId, "utf8") <= WEB_UI_ID_BYTE_LIMIT
-        ? uiId
-        : undefined
+      const safeUiId = sensitive || uiId === undefined ? undefined : truncateUtf8(uiId, MAX_DOM_IDENTIFIER_BYTES).value
       const safeTestId = sensitive
         ? undefined
         : testId === undefined
@@ -722,6 +697,7 @@ export async function captureDomEvidence(
           ...(accessibleName === undefined ? {} : { accessibleName }),
           rect,
           visible,
+          ...(targetableIds.has(nodeId) ? { targetable: true as const } : {}),
         }),
       ),
     },

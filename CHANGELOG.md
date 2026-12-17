@@ -21,8 +21,8 @@ The source repository is public, but the project has no package release or confi
 - Web evaluation honors false predicate expectations and rejects incompatible assertion inputs.
   It checks local source identity after capture cleanup. Truncated DOM, layout and style
   snapshots carry an explicit flag and partial geometry cannot produce a passing comparison.
-- Web capture omits overlong UI IDs and marks controls under zero-opacity
-  ancestors invisible in structured evidence.
+- Web capture provides separate identity and visibility evidence for exact
+  geometry targets, preserving general layout identities and coverage.
 - The Agent blocks source-changing checks and missing or altered accepted evidence.
   Dimensions require every declared input and programmatic repair requires explicit opt-in.
 - WeChat assessment recognizes tracked verification plans with non-ASCII and literal path characters.

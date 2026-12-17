@@ -1,14 +1,12 @@
 # Security Model
 
-Web capture omits overlong UI IDs and aliases shared with a sensitive subtree.
-The captured public identity cannot silently match a retained prefix or lose a
-private duplicate. A geometry constraint bound to a target requires complete
-evidence before checking uniqueness or reporting a product difference.
-Capture checks open shadow roots for identity collisions within its existing
-node budget. Unresolved shadow identity scope cannot establish an exact match.
-Shadow-root nodes are outside layout and styles capture. Visibility follows
-slotted ancestry and respects top-layer roots. It does not attest occlusion by
-unrelated layers.
+For targeted geometry, Web capture marks a layout target only when its UI ID
+fits the evidence limit, is absent from sensitive subtrees or open shadow
+roots, and Chromium confirms visibility. The shadow identity scan is bounded.
+An exhausted scan withholds targeted observations while retaining general
+layout evidence. Shadow-root nodes are outside layout and styles capture.
+Targeting does not attest occlusion by unrelated layers. Chromium can decline
+to confirm visibility in a top layer that escapes ancestor opacity.
 
 The supplemental report renderer reads an explicitly selected local record and
 escapes its text. The HTML references only regular PNG-named siblings of the
