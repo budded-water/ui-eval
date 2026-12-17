@@ -651,6 +651,13 @@ function semanticIssues(schema: TSchema, value: unknown): ContractValidationIssu
       ),
     ]
   }
+  if (schema === GeometryEvaluatorConfigSchema) {
+    return (value as GeometryEvaluatorConfig).constraints.flatMap((constraint, index) =>
+      "target" in constraint && constraint.target && Buffer.byteLength(constraint.target.uiId, "utf8") > WEB_UI_ID_BYTE_LIMIT
+        ? [semanticIssue(`/constraints/${index}/target/uiId`, "maxUtf8Bytes", `target UI ID exceeds ${WEB_UI_ID_BYTE_LIMIT} UTF-8 bytes`)]
+        : [],
+    )
+  }
   if (schema === DesignContractSchema) {
     const contract = value as DesignContract
     return [
@@ -851,15 +858,7 @@ export const validateDesignContract = (input: unknown): DesignContract =>
   assertSchema(DesignContractSchema, input)
 export const validateGeometryEvaluatorConfig = (
   input: unknown,
-): GeometryEvaluatorConfig => {
-  const config = assertSchema(GeometryEvaluatorConfigSchema, input)
-  for (const constraint of config.constraints) {
-    if ("target" in constraint && constraint.target && Buffer.byteLength(constraint.target.uiId, "utf8") > WEB_UI_ID_BYTE_LIMIT) {
-      throw new Error(`Geometry constraint '${constraint.id}' target UI ID exceeds ${WEB_UI_ID_BYTE_LIMIT} UTF-8 bytes`)
-    }
-  }
-  return config
-}
+): GeometryEvaluatorConfig => assertSchema(GeometryEvaluatorConfigSchema, input)
 export const validateMockServerFixtureConfig = (
   input: unknown,
 ): MockServerFixtureConfig => assertSchema(MockServerFixtureConfigSchema, input)

@@ -532,7 +532,7 @@ export async function captureDomEvidence(
       let targetable = false
       if (limits.exactLayoutTargets && !sensitive && uiId !== undefined && remainingIdentityNodes >= 0 && !unavailableUiIds.has(uiId)) {
         try {
-          targetable = Element.prototype.checkVisibility.call(element, { opacityProperty: true, visibilityProperty: true })
+          targetable = Element.prototype.checkVisibility.call(element, { opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
         } catch {
           // Keep general evidence available when the native visibility probe is unavailable.
         }

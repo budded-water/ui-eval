@@ -648,7 +648,9 @@ describe.skipIf(!browserInstalled)("Playwright Chromium capture", () => {
           <dialog><button data-ui-id="modal-action">Modal</button></dialog></div>
         <button data-ui-id="shadow-alias">Public alias</button>
         <div id="shadow-host"><button data-ui-id="slotted-action">Slotted</button></div>
-        <div id="closed-host"><button data-ui-id="closed-slotted-action">Closed slot</button></div>`)
+        <div id="closed-host"><button data-ui-id="closed-slotted-action">Closed slot</button></div>
+        <div style="height: 4000px"></div>
+        <section style="content-visibility: auto; contain-intrinsic-size: 80px"><button data-ui-id="skipped-action">Skipped</button></section>`)
       await page.locator("dialog").evaluate((dialog: HTMLDialogElement) => dialog.showModal())
       await page.locator("#shadow-host").evaluate((host) => {
         host.attachShadow({ mode: "open" }).innerHTML = '<div style="opacity: 0"><slot></slot></div><button data-ui-id="shadow-alias">Shadow alias</button>'

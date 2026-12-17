@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import type { GeometryEvaluatorConfig } from "../../contracts/model"
-import { validateGeometryEvaluatorConfig, validateLayoutEvidencePayload, validateStylesEvidencePayload } from "../../contracts/validation"
+import { GeometryEvaluatorConfigSchema } from "../../contracts/schemas"
+import { ContractValidationError, validateGeometryEvaluatorConfig, validateLayoutEvidencePayload, validateSchema, validateStylesEvidencePayload } from "../../contracts/validation"
 
 import { evaluateGeometryEvidence } from "./evaluator"
 
@@ -166,9 +167,11 @@ describe("geometry evaluator", () => {
   })
 
   it("rejects a target ID that cannot fit in the UTF-8 capture budget", () => {
-    expect(() => validateGeometryEvaluatorConfig({ ...config, constraints: config.constraints.map((constraint) => ({
+    const oversized = { ...config, constraints: config.constraints.map((constraint) => ({
       ...constraint, target: { checkpointId: "quote-ready", uiId: "界".repeat(86) },
-    })) })).toThrow("target UI ID exceeds 256 UTF-8 bytes")
+    })) }
+    expect(validateSchema(GeometryEvaluatorConfigSchema, oversized)).toMatchObject({ success: false })
+    expect(() => validateGeometryEvaluatorConfig(oversized)).toThrow(ContractValidationError)
   })
 
   it("counts an undecidable constraint without letting it pass", () => {
