@@ -633,6 +633,30 @@ describe.skipIf(!browserInstalled)("Playwright Chromium capture", () => {
     }
   })
 
+  it("captures exact UI IDs without exposing sensitive aliases and measures top-layer visibility", async () => {
+    const browser = await chromium.launch()
+    try {
+      const page = await browser.newPage()
+      const space = minimalPlan({ baseUrl, path: "/" }).device.renderSpace
+      const limitId = "x".repeat(256)
+      await page.setContent(`<button data-ui-id="${limitId}">Exact</button>
+        <button data-ui-id="${limitId}-overflow">Long</button>
+        <button data-ui-id="${"界".repeat(86)}">Multibyte</button>
+        <button data-ui-id="shared-id">Public</button>
+        <div data-sensitive><button data-ui-id="shared-id">Private</button></div>
+        <div style="opacity: 0"><button data-ui-id="transparent-child">Hidden</button>
+          <dialog><button data-ui-id="modal-action">Modal</button></dialog></div>`)
+      await page.locator("dialog").evaluate((dialog: HTMLDialogElement) => dialog.showModal())
+      const { layout } = await captureDomEvidence(page, space)
+      const buttons = layout.nodes.filter((node) => node.uiId)
+      expect(buttons.map(({ uiId, visible }) => [uiId, visible])).toEqual([
+        [limitId, true], ["transparent-child", false], ["modal-action", true],
+      ])
+    } finally {
+      await browser.close()
+    }
+  })
+
   it("seals only redacted and bounded assertion values into the capture bundle", async () => {
     const candidate = new URL(baseUrl)
     const plan = minimalPlan({

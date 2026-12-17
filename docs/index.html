@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="7fe082699aa8a6fff9e33b05440f5f893a9b9301af0c93e425f4d4d9d4558481">
+  <meta name="source-sha256" content="0bf100c895e595f07578a6954c2e8bb1b36ae4a202830f8cfb2c2ef286165c51">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 7fe082699aa8a6fff9e33b05440f5f893a9b9301af0c93e425f4d4d9d4558481</footer>
+        <footer>Source set SHA-256: 0bf100c895e595f07578a6954c2e8bb1b36ae4a202830f8cfb2c2ef286165c51</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -583,6 +583,10 @@ network-profile, or secret providers;</li>
 <section id="contracts" class="document">
         <div class="source"><span>Contracts</span><code>docs/contracts.md</code></div>
         <h1>Contracts and Canonical Truth</h1>
+<p>Geometry config supports an optional <code>target</code> for local constraints. It selects
+one checkpoint and visible runtime UI ID. Existing untargeted constraints and
+report schemas retain their behavior. Configs using the new field require a
+reader that supports it. See <a href="integration.md#84-author-the-config-and-register-the-evaluator">design token and geometry authoring</a>.</p>
 <p>Integration interruption adds diagnostic <code>partialIntegration</code> to the CLI error
 envelope after both interrupted summaries publish. It is the existing validated
 <code>IntegrationResult</code>, not a new result schema. Programmatic callers receive
@@ -1111,6 +1115,12 @@ Keep actual run outcomes in PR records rather than timeless contract prose.</p>
 <section id="security" class="document">
         <div class="source"><span>Security model</span><code>docs/security-model.md</code></div>
         <h1>Security Model</h1>
+<p>Web capture omits overlong UI IDs and aliases shared with a sensitive subtree.
+The captured public identity cannot silently match a retained prefix or lose a
+private duplicate. A geometry constraint bound to a target requires complete
+evidence before checking uniqueness or reporting a product difference.
+Visibility includes ancestor opacity and respects top-layer roots. It does not
+attest occlusion by unrelated layers.</p>
 <p>The supplemental report renderer reads an explicitly selected local record and
 escapes its text. The HTML references only regular PNG-named siblings of the
 record and uses a restrictive content security policy. Keep the record and
@@ -1840,6 +1850,29 @@ first, read the reported metrics for a while, and only then add a hard gate:</p>
 <code>geometry.indecisiveConstraints</code>. The last one counts constraints that could not
 be decided; gate on it separately if a run must not pass on evidence it could
 not read.</p>
+<p>For a design value that applies to one control in one state, add a <code>target</code> to
+a local constraint. This example compares the primary action&#39;s resolved
+background color to the approved <code>primary-action-color</code> value set at the
+<code>review-ready</code> checkpoint.</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;review-action-fill&quot;,
+  &quot;kind&quot;: &quot;value-in-set&quot;,
+  &quot;property&quot;: &quot;fill.color&quot;,
+  &quot;valueSetRef&quot;: &quot;primary-action-color&quot;,
+  &quot;target&quot;: { &quot;checkpointId&quot;: &quot;review-ready&quot;, &quot;uiId&quot;: &quot;review-primary-action&quot; }
+}
+</code></pre>
+<p>Place <code>data-ui-id=&quot;review-primary-action&quot;</code> on the actual control. Capture
+layout and styles at the named checkpoint and use its normal assertions for
+visible copy or interaction state. Use one value per semantic role when the
+approved design specifies an exact color. Keep the reference revision and
+projection in the candidate&#39;s acceptance record. The same checkpoint can also
+carry a <a href="#11-optional-local-image-comparison">local image comparison</a>.</p>
+<p>Each targeted constraint counts once and requires exactly one matching visible
+node. Missing or unplanned checkpoints, absent or duplicate IDs, and incomplete
+evidence cannot satisfy the constraint. Other checkpoints and neighboring
+controls do not participate. <code>cross-node-equal</code> continues to compare groups
+across the applicable checkpoints.</p>
 <h3>8.5 Keep the sealed token set in step with its source</h3>
 <p>The token set is copied into the evaluator config and sealed there. It does not
 track the stylesheet it came from. When the stylesheet changes, the sealed copy
@@ -3096,8 +3129,8 @@ screenshot checks after the subsequent interaction.</p>
 </tr>
 <tr>
 <td>Design</td>
-<td>Token sets only, sealed inside the geometry evaluator config.</td>
-<td>No online design sync, pinned design revision, <code>DesignContract</code> loading path, or design-node to runtime-node mapping. A token set is bound by policy, not by a design revision.</td>
+<td>Token sets sealed inside the geometry evaluator config. Local constraints can reference an explicit runtime UI ID at a checkpoint.</td>
+<td>The project owns the mapping from reference design to runtime IDs. Online design sync and standalone <code>DesignContract</code> loading are unavailable. The engine binds the token set by policy; keep its source revision in the candidate record.</td>
 </tr>
 <tr>
 <td>Geometry/typography</td>
@@ -3993,7 +4026,9 @@ and a runnable <code>geometry@0.1.0</code> evaluator. Not implemented: binding a
 standalone <code>DesignContract</code> at gate time, design-node to runtime-node mapping,
 tolerance calibration against a labeled corpus, and any native adapter. The
 token set is therefore sealed inside the evaluator config rather than loaded
-from a pinned design revision; see docs/limitations.md.</li>
+from a pinned design revision; see docs/limitations.md. Local constraints
+can also bind one checkpoint and an explicit runtime UI ID. Projects own
+the reference-to-runtime mapping.</li>
 </ul>
 <h2>Context</h2>
 <p>At the time of this decision, <code>DesignContractSpec</code> accepted exactly one capability, <code>rendered-image</code>, and one source kind, <code>image</code>. Geometry and typography were unsupported: <code>dom</code>, <code>computed-styles</code>, and <code>layout-metadata</code> were captured and stored, but every geometry-dimension record was counted as <code>unsupported</code> in coverage.</p>
@@ -4126,8 +4161,10 @@ or role plus accessible name — identities the layout and styles payloads alrea
 carry. The current evaluator pools the checkpoints within one evaluation and
 requires at least one comparable peer group. Cross-variant and cross-scenario
 aggregation remains planned; a single observation cannot prove equality.</p>
-<p>Coverage is planned before reading evidence. Local constraints count once per
-planned checkpoint; equality constraints count once per evaluation. Missing
+<p>Coverage is planned before reading evidence. Untargeted local constraints count
+once per planned checkpoint; a targeted local constraint counts once at the
+specified checkpoint and requires one visible node with the specified UI ID.
+Equality constraints count once per evaluation. Missing
 checkpoints prevent a successful comparison, while observed violations remain
 defects. HTML capability labels derive from actual evaluator provenance and
 canonical coverage rather than a separate capability list.</p>

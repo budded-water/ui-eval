@@ -231,6 +231,24 @@
               "requireMatch": {
                 "type": "boolean"
               },
+              "target": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "checkpointId",
+                  "uiId"
+                ],
+                "properties": {
+                  "checkpointId": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "uiId": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                }
+              },
               "kind": {
                 "const": "value-in-set",
                 "type": "string"
@@ -336,6 +354,24 @@
               "requireMatch": {
                 "type": "boolean"
               },
+              "target": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "checkpointId",
+                  "uiId"
+                ],
+                "properties": {
+                  "checkpointId": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "uiId": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                }
+              },
               "kind": {
                 "const": "value-on-scale",
                 "type": "string"
@@ -423,6 +459,24 @@
               },
               "requireMatch": {
                 "type": "boolean"
+              },
+              "target": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "checkpointId",
+                  "uiId"
+                ],
+                "properties": {
+                  "checkpointId": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "uiId": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                }
               },
               "kind": {
                 "const": "value-in-range",
@@ -612,6 +666,24 @@
               },
               "requireMatch": {
                 "type": "boolean"
+              },
+              "target": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "checkpointId",
+                  "uiId"
+                ],
+                "properties": {
+                  "checkpointId": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "uiId": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                }
               },
               "kind": {
                 "const": "ratio",

@@ -456,6 +456,11 @@ const constraintBase = {
   requireMatch: Type.Optional(Type.Boolean()),
 }
 
+const localConstraintBase = {
+  ...constraintBase,
+  target: Type.Optional(Type.Object({ checkpointId: Type.String(nonEmpty), uiId: Type.String(nonEmpty) }, strict)),
+}
+
 const NumericGeometryPropertySchema = Type.Exclude(AbstractPropertySchema, Type.Union([
   Type.Literal("fill.color"), Type.Literal("text.color"), Type.Literal("stroke.color"),
   Type.Literal("text.family"), Type.Literal("effect.shadow"),
@@ -465,7 +470,7 @@ const NumericGeometryPropertySchema = Type.Exclude(AbstractPropertySchema, Type.
 export const GeometryConstraintSchema = Type.Union([
   Type.Object(
     {
-      ...constraintBase,
+      ...localConstraintBase,
       kind: Type.Literal("value-in-set"),
       property: AbstractPropertySchema,
       valueSetRef: Type.String(nonEmpty),
@@ -474,7 +479,7 @@ export const GeometryConstraintSchema = Type.Union([
   ),
   Type.Object(
     {
-      ...constraintBase,
+      ...localConstraintBase,
       kind: Type.Literal("value-on-scale"),
       property: NumericGeometryPropertySchema,
       scaleRef: Type.String(nonEmpty),
@@ -484,7 +489,7 @@ export const GeometryConstraintSchema = Type.Union([
   ),
   Type.Object(
     {
-      ...constraintBase,
+      ...localConstraintBase,
       kind: Type.Literal("value-in-range"),
       property: NumericGeometryPropertySchema,
       rangeRef: Type.String(nonEmpty),
@@ -502,7 +507,7 @@ export const GeometryConstraintSchema = Type.Union([
   ),
   Type.Object(
     {
-      ...constraintBase,
+      ...localConstraintBase,
       kind: Type.Literal("ratio"),
       numerator: NumericGeometryPropertySchema,
       denominator: NumericGeometryPropertySchema,

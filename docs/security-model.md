@@ -1,5 +1,12 @@
 # Security Model
 
+Web capture omits overlong UI IDs and aliases shared with a sensitive subtree.
+The captured public identity cannot silently match a retained prefix or lose a
+private duplicate. A geometry constraint bound to a target requires complete
+evidence before checking uniqueness or reporting a product difference.
+Visibility includes ancestor opacity and respects top-layer roots. It does not
+attest occlusion by unrelated layers.
+
 The supplemental report renderer reads an explicitly selected local record and
 escapes its text. The HTML references only regular PNG-named siblings of the
 record and uses a restrictive content security policy. Keep the record and

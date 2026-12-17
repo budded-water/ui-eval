@@ -116,6 +116,52 @@ describe("geometry evaluator", () => {
     expect(result.findings[0].checkpointId).toBe("after-scroll")
   })
 
+  it("checks only the bound control at the bound checkpoint", () => {
+    const expected = checkpoint("quote-ready", "#ffffff")
+    expected.layout.nodes[0].uiId = "primary-action"
+    expected.layout.nodes.push({ ...expected.layout.nodes[0], nodeId: "2", uiId: "other-action" })
+    expected.styles.nodes.push({ nodeId: "2", computedStyle: { backgroundColor: "#000000" } })
+    const otherState = checkpoint("before-quote", "#000000")
+    otherState.layout.nodes[0].uiId = "primary-action"
+
+    const scoped = { ...config, constraints: config.constraints.map((constraint) => ({
+      ...constraint, target: { checkpointId: "quote-ready", uiId: "primary-action" },
+    })) }
+
+    const evaluate = () => evaluateGeometryEvidence(scoped, [otherState, expected])
+    expect(evaluate().results).toEqual([expect.objectContaining({ status: "passed", checkpointId: "quote-ready", matchedNodes: 1 })])
+
+    expected.styles.nodes[0].computedStyle.backgroundColor = "#000000"
+    expect(evaluate().findings).toEqual([expect.objectContaining({ checkpointId: "quote-ready", explanation: expect.stringContaining("primary-action") })])
+    expected.styles.nodes[0].computedStyle.backgroundColor = "#ffffff"
+    expect(evaluate().coverage).toMatchObject({ expected: 1, passed: 1 })
+  })
+
+  it("keeps missing, unplanned and ambiguous target evidence out of passing coverage", () => {
+    const evidence = checkpoint("quote-ready", "#ffffff")
+    const scoped = { ...config, constraints: config.constraints.map((constraint) => ({
+      ...constraint, requireMatch: false, target: { checkpointId: "quote-ready", uiId: "primary-action" },
+    })) }
+    const evaluate = () => evaluateGeometryEvidence(scoped, [evidence]).results[0]
+    expect(evaluate()).toMatchObject({ status: "invalid", invalidReason: "no-match" })
+    evidence.layout.nodes[0].uiId = "primary-action"
+    expect(evaluateGeometryEvidence(scoped, [evidence], ["before-quote"]).results[0]).toMatchObject({ status: "invalid", invalidReason: "missing-evidence" })
+    expect(evaluateGeometryEvidence(scoped, [], ["quote-ready"]).results[0]).toMatchObject({ status: "invalid", invalidReason: "missing-evidence" })
+    evidence.styles.nodes[0].computedStyle.backgroundColor = "#000000"
+    evidence.layout.truncated = true
+    expect(evaluate()).toMatchObject({ status: "invalid", invalidReason: "truncated-evidence", violations: [] })
+    evidence.layout.truncated = false
+    evidence.layout.nodes.push({ ...evidence.layout.nodes[0], nodeId: "2", visible: false })
+    expect(evaluate()).toMatchObject({ status: "invalid", invalidReason: "ambiguous-target" })
+  })
+
+  it("rejects a bad token reference even when a targeted checkpoint has no evidence", () => {
+    expect(() => evaluateGeometryEvidence({ tokenSet: {}, constraints: [{
+      id: "fill", kind: "value-in-set", property: "fill.color", valueSetRef: "unknown",
+      target: { checkpointId: "quote-ready", uiId: "primary-action" },
+    }] }, [], ["quote-ready"])).toThrow("unknown value set 'unknown'")
+  })
+
   it("counts an undecidable constraint without letting it pass", () => {
     const result = evaluateGeometryEvidence(config, [
       checkpoint("ready", "color-mix(in srgb, red, blue)"),

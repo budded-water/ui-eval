@@ -459,17 +459,25 @@ export async function captureDomEvidence(
     const truncated = current !== null
     const ids = new Map<Element, string>()
     elements.forEach((element, index) => ids.set(element, `node-${index}`))
+    const transparent = new Set<Element>()
+    const sensitiveNodes = new Set(elements.filter((element) => element.closest(
+      '[data-ui-eval-sensitive], [data-sensitive], input[type="password"]',
+    )))
+    const sensitiveUiIds = new Set(Array.from(sensitiveNodes, (element) =>
+      element.getAttribute("data-ui-id")?.slice(0, limits.attributeCharacters),
+    ))
 
     const nodes = elements.map((element) => {
       const style = getComputedStyle(element)
+      const parent = element.parentElement
+      const inheritsOpacity = parent && transparent.has(parent) && !element.matches(":is(:modal, :popover-open, :fullscreen)")
+      if ((style.opacity === "0" && style.display !== "contents") || inheritsOpacity) {
+        transparent.add(element)
+      }
       const rect = element.getBoundingClientRect()
       const ariaDisabled = element.getAttribute("aria-disabled") === "true"
       const disabled = "disabled" in element && Boolean((element as HTMLInputElement).disabled)
-      const sensitive = Boolean(
-        element.closest(
-          '[data-ui-eval-sensitive], [data-sensitive], input[type="password"]',
-        ),
-      )
+      const sensitive = sensitiveNodes.has(element)
       let directText = ""
       for (const node of Array.from(element.childNodes)) {
         if (node.nodeType !== Node.TEXT_NODE) continue
@@ -509,10 +517,8 @@ export async function captureDomEvidence(
       return {
         sensitive,
         nodeId: ids.get(element) ?? "node-unknown",
-        parentNodeId: element.parentElement
-          ? ids.get(element.parentElement)
-          : undefined,
-        uiId: sensitive ? undefined : uiId,
+        parentNodeId: parent ? ids.get(parent) : undefined,
+        uiId: sensitiveUiIds.has(uiId) ? undefined : uiId,
         testId: sensitive ? undefined : testId,
         role: sensitive ? undefined : role,
         accessibleName:
@@ -532,8 +538,8 @@ export async function captureDomEvidence(
           rect.width > 0 &&
           rect.height > 0 &&
           style.display !== "none" &&
-          style.visibility !== "hidden" &&
-          style.opacity !== "0",
+          style.visibility === "visible" &&
+          !transparent.has(element),
         enabled: !disabled && !ariaDisabled,
         rect: {
           x: rect.x,
@@ -596,11 +602,9 @@ export async function captureDomEvidence(
       rect,
       computedStyle,
     }) => {
-      const safeUiId = sensitive
-        ? undefined
-        : uiId === undefined
-          ? undefined
-          : truncateUtf8(uiId, MAX_DOM_IDENTIFIER_BYTES).value
+      const safeUiId = !sensitive && uiId !== undefined && Buffer.byteLength(uiId, "utf8") <= MAX_DOM_IDENTIFIER_BYTES
+        ? uiId
+        : undefined
       const safeTestId = sensitive
         ? undefined
         : testId === undefined

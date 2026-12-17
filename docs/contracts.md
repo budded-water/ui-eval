@@ -1,5 +1,10 @@
 # Contracts and Canonical Truth
 
+Geometry config supports an optional `target` for local constraints. It selects
+one checkpoint and visible runtime UI ID. Existing untargeted constraints and
+report schemas retain their behavior. Configs using the new field require a
+reader that supports it. See [design token and geometry authoring](integration.md#84-author-the-config-and-register-the-evaluator).
+
 Integration interruption adds diagnostic `partialIntegration` to the CLI error
 envelope after both interrupted summaries publish. It is the existing validated
 `IntegrationResult`, not a new result schema. Programmatic callers receive
