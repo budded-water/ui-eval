@@ -316,6 +316,9 @@ export function createIntendedEnvironmentDigest(
     timezone: plan.determinism.timezone,
     theme: plan.theme,
     browserChannel: browserChannel ?? "playwright-chromium",
-    ...(exactLayoutTargets ? { layoutEvidence: "uieval.layout/v1alpha2" } : {}),
+    ...(exactLayoutTargets ? {
+      layoutEvidence: "uieval.layout/v1alpha2",
+      exactTargetVisibility: "chromium-rendered-v1",
+    } : {}),
   })
 }
