@@ -32,6 +32,7 @@ import {
   evaluateScenario,
   normalizedCandidateEvidenceDigest,
 } from "./evaluate"
+import { createIntendedEnvironmentDigest } from "./identity"
 import { MockServerError } from "./mock-server"
 import { IncompleteCleanupError } from "../runtime/cleanup"
 import { assessScenario } from "../agent/assessment"
@@ -420,6 +421,16 @@ describe("evaluateScenario", () => {
     const result = await evaluateScenario({ projectRoot, scenario: "privacy-desktop" }, {
       ...deps,
       capture: async (plan, context) => {
+        if (evidenceState === "valid") {
+          const originalEnvironment = {
+            adapter: "uieval.playwright.chromium@0.1.0", device: plan.device, locale: plan.locale,
+            timezone: plan.determinism.timezone, theme: plan.theme, browserChannel: "playwright-chromium",
+          }
+          expect(createIntendedEnvironmentDigest(plan)).toBe(canonicalDigest(originalEnvironment))
+          expect(createIntendedEnvironmentDigest(plan, undefined, true)).not.toBe(canonicalDigest({
+            ...originalEnvironment, layoutEvidence: "uieval.layout/v1alpha2",
+          }))
+        }
         const capture = await successfulCapture(plan, context)
         if (evidenceState === "valid" || evidenceState === "ambiguous") {
           const checkpoint = capture.checkpoints[0]
