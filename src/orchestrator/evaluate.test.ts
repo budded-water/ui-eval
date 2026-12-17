@@ -424,9 +424,10 @@ describe("evaluateScenario", () => {
         if (evidenceState === "valid" || evidenceState === "ambiguous") {
           const checkpoint = capture.checkpoints[0]
           const record = checkpoint.evidence.find((record) => record.channel === "layout-metadata")!
-          const node = { nodeId: "one", uiId: "design-control", visible: true, targetable: true, rect: { x: 0, y: 0, width: 80, height: 20 } }
+          expect(context.exactLayoutTargets).toBe(true)
+          const node = { nodeId: "one", uiId: "design-control", exactUiId: "design-control", visible: true, targetable: true, rect: { x: 0, y: 0, width: 80, height: 20 } }
           record.artifact = await context.artifactStore.put({
-            schemaVersion: "uieval.layout/v1alpha1", renderSpace: checkpoint.renderSpace,
+            schemaVersion: "uieval.layout/v1alpha2", renderSpace: checkpoint.renderSpace,
             nodes: evidenceState === "ambiguous" ? [node, { ...node, nodeId: "two" }] : [node],
           }, { mediaType: "application/json", sensitivity: "internal" })
           const styles = checkpoint.evidence.find((record) => record.channel === "computed-styles")!

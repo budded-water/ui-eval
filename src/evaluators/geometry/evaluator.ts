@@ -137,7 +137,7 @@ export function evaluateGeometryEvidence(
         continue
       }
       const nodes = checkpointIds.includes(checkpointId) ? nodesByCheckpoint.get(checkpointId) : undefined
-      const matches = nodes?.filter((node) => node.uiId === uiId)
+      const matches = nodes?.filter((node) => node.exactUiId === uiId)
       if (matches?.length !== 1) {
         results.push({ ...missing(constraint), checkpointId, matchedNodes: matches?.length ?? 0,
           invalidReason: matches === undefined ? "missing-evidence" : matches.length === 0 ? "no-match" : "ambiguous-target" })

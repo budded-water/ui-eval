@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="4dff115371ee6fbb65bd4796de9ad48e5e18dc3f52562dd590cdff0732d5e0b9">
+  <meta name="source-sha256" content="865e371efd946a3dbf641f5a931d48d010519e7dcfb872662955b4433d9d44de">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 4dff115371ee6fbb65bd4796de9ad48e5e18dc3f52562dd590cdff0732d5e0b9</footer>
+        <footer>Source set SHA-256: 865e371efd946a3dbf641f5a931d48d010519e7dcfb872662955b4433d9d44de</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -586,9 +586,11 @@ network-profile, or secret providers;</li>
 <p>Geometry config supports an optional <code>target</code> for local constraints. It selects
 one checkpoint and visible runtime UI ID. Existing untargeted constraints and
 report schemas retain their behavior. Configs using the new field require a
-reader that supports it. The Web layout payload can carry an optional
-<code>targetable</code> marker. Older captures without it cannot satisfy a targeted
-constraint. See <a href="integration.md#84-author-the-config-and-register-the-evaluator">design token and geometry authoring</a>.</p>
+reader that supports it. A targeted Web policy requests <code>uieval.layout/v1alpha2</code>
+with exact UI IDs and targetability. Web runs without targeted constraints
+continue to emit <code>uieval.layout/v1alpha1</code>. The current reader accepts both
+versions; v1 evidence cannot satisfy a targeted constraint. See <a href="integration.md#84-author-the-config-and-register-the-evaluator">design token
+and geometry authoring</a>.</p>
 <p>Integration interruption adds diagnostic <code>partialIntegration</code> to the CLI error
 envelope after both interrupted summaries publish. It is the existing validated
 <code>IntegrationResult</code>, not a new result schema. Programmatic callers receive

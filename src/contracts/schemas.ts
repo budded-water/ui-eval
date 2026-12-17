@@ -1934,26 +1934,32 @@ export const DomEvidencePayloadSchema = Type.Object(
   strict,
 )
 
-export const LayoutEvidencePayloadSchema = Type.Object(
-  {
+const LayoutEvidenceFields = {
+  truncated: Type.Optional(Type.Boolean()),
+  renderSpace: RenderSpaceSchema,
+}
+const LayoutNodeFields = {
+  ...RuntimeNodeIdentityFields,
+  parentNodeId: Type.Optional(Type.String(nonEmpty)),
+  rect: RectSchema,
+  visible: Type.Boolean(),
+}
+export const LayoutEvidencePayloadSchema = Type.Union([
+  Type.Object({
+    ...LayoutEvidenceFields,
     schemaVersion: Type.Literal("uieval.layout/v1alpha1"),
-    truncated: Type.Optional(Type.Boolean()),
-    renderSpace: RenderSpaceSchema,
-    nodes: Type.Array(
-      Type.Object(
-        {
-          ...RuntimeNodeIdentityFields,
-          parentNodeId: Type.Optional(Type.String(nonEmpty)),
-          rect: RectSchema,
-          visible: Type.Boolean(),
-          targetable: Type.Optional(Type.Literal(true)),
-        },
-        strict,
-      ),
-    ),
-  },
-  strict,
-)
+    nodes: Type.Array(Type.Object(LayoutNodeFields, strict)),
+  }, strict),
+  Type.Object({
+    ...LayoutEvidenceFields,
+    schemaVersion: Type.Literal("uieval.layout/v1alpha2"),
+    nodes: Type.Array(Type.Object({
+      ...LayoutNodeFields,
+      exactUiId: Type.Optional(Type.String({ ...nonEmpty, maxLength: WEB_UI_ID_BYTE_LIMIT })),
+      targetable: Type.Optional(Type.Literal(true)),
+    }, strict)),
+  }, strict),
+])
 
 export const StylesEvidencePayloadSchema = Type.Object(
   {

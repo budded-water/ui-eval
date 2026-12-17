@@ -448,6 +448,7 @@ export function crashPayload(
 export async function captureDomEvidence(
   page: Page,
   renderSpace: RenderSpace,
+  exactLayoutTargets = false,
 ): Promise<DomEvidenceSet> {
   const snapshot = await page.evaluate((limits) => {
     const elements: Element[] = []
@@ -463,12 +464,12 @@ export async function captureDomEvidence(
     const sensitiveNodes = new Set(elements.filter((element) => element.closest(
       '[data-ui-eval-sensitive], [data-sensitive], input[type="password"]',
     )))
-    const unavailableUiIds = new Set(Array.from(sensitiveNodes, (element) =>
+    const unavailableUiIds = new Set(Array.from(limits.exactLayoutTargets ? sensitiveNodes : [], (element) =>
       element.getAttribute("data-ui-id")?.slice(0, limits.attributeCharacters),
     ))
     // Capture metadata for the document tree only. Shadow nodes participate in
     // collision detection, but never become an alternative layout target.
-    const shadowRoots = elements.flatMap((element) => element.shadowRoot ? [element.shadowRoot] : [])
+    const shadowRoots = limits.exactLayoutTargets ? elements.flatMap((element) => element.shadowRoot ? [element.shadowRoot] : []) : []
     let remainingIdentityNodes = limits.nodes - elements.length
     for (const root of shadowRoots) {
       const shadowWalker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT)
@@ -528,13 +529,21 @@ export async function captureDomEvidence(
       const rawAccessibleName =
         ariaLabel ?? alt ?? title
 
+      let targetable = false
+      if (limits.exactLayoutTargets && !sensitive && uiId !== undefined && remainingIdentityNodes >= 0 && !unavailableUiIds.has(uiId)) {
+        try {
+          targetable = Element.prototype.checkVisibility.call(element, { opacityProperty: true, visibilityProperty: true })
+        } catch {
+          // Keep general evidence available when the native visibility probe is unavailable.
+        }
+      }
+
       return {
         sensitive,
         nodeId: ids.get(element) ?? "node-unknown",
         parentNodeId: parent ? ids.get(parent) : undefined,
         uiId: sensitive ? undefined : uiId,
-        targetable: !sensitive && uiId !== undefined && remainingIdentityNodes >= 0 && !unavailableUiIds.has(uiId) &&
-          typeof element.checkVisibility === "function" && element.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+        targetable,
         testId: sensitive ? undefined : testId,
         role: sensitive ? undefined : role,
         accessibleName:
@@ -596,15 +605,12 @@ export async function captureDomEvidence(
     }
   }, {
     nodes: WEB_EVIDENCE_NODE_LIMIT,
+    exactLayoutTargets,
     attributeCharacters: MAX_DOM_IDENTIFIER_BYTES * 2,
     styleCharacters: 1_024,
     textCharacters: MAX_DOM_TEXT_BYTES * 2,
     urlCharacters: MAX_URL_BYTES * 2,
   })
-
-  const targetableIds = new Set(snapshot.nodes
-    .filter(({ uiId, targetable }) => targetable && uiId !== undefined && Buffer.byteLength(uiId, "utf8") <= WEB_UI_ID_BYTE_LIMIT)
-    .map(({ nodeId }) => nodeId))
 
   const nodes = snapshot.nodes.map(
     ({
@@ -666,6 +672,26 @@ export async function captureDomEvidence(
       }
     },
   )
+  const layout = {
+    truncated: snapshot.truncated,
+    renderSpace,
+    nodes: nodes.map(({ nodeId, parentNodeId, uiId, testId, role, accessibleName, rect, visible }) => ({
+      nodeId,
+      ...(parentNodeId === undefined ? {} : { parentNodeId }),
+      ...(uiId === undefined ? {} : { uiId }),
+      ...(testId === undefined ? {} : { testId }),
+      ...(role === undefined ? {} : { role }),
+      ...(accessibleName === undefined ? {} : { accessibleName }),
+      rect,
+      visible,
+    })),
+  }
+  const exactNodes = exactLayoutTargets ? layout.nodes.map((node, index) => {
+    const raw = snapshot.nodes[index]
+    if (!raw.uiId || Buffer.byteLength(raw.uiId, "utf8") > WEB_UI_ID_BYTE_LIMIT) return node
+    return { ...node, exactUiId: raw.uiId, ...(raw.targetable ? { targetable: true as const } : {}) }
+  }) : undefined
+
   return {
     dom: {
       schemaVersion: "uieval.dom/v1alpha1",
@@ -674,33 +700,9 @@ export async function captureDomEvidence(
       title: redactText(snapshot.title),
       nodes,
     },
-    layout: {
-      schemaVersion: "uieval.layout/v1alpha1",
-      truncated: snapshot.truncated,
-      renderSpace,
-      nodes: nodes.map(
-        ({
-          nodeId,
-          parentNodeId,
-          uiId,
-          testId,
-          role,
-          accessibleName,
-          rect,
-          visible,
-        }) => ({
-          nodeId,
-          ...(parentNodeId === undefined ? {} : { parentNodeId }),
-          ...(uiId === undefined ? {} : { uiId }),
-          ...(testId === undefined ? {} : { testId }),
-          ...(role === undefined ? {} : { role }),
-          ...(accessibleName === undefined ? {} : { accessibleName }),
-          rect,
-          visible,
-          ...(targetableIds.has(nodeId) ? { targetable: true as const } : {}),
-        }),
-      ),
-    },
+    layout: exactNodes === undefined
+      ? { ...layout, schemaVersion: "uieval.layout/v1alpha1" }
+      : { ...layout, schemaVersion: "uieval.layout/v1alpha2", nodes: exactNodes },
     styles: {
       schemaVersion: "uieval.styles/v1alpha1",
       truncated: snapshot.truncated,

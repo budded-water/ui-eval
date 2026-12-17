@@ -3,9 +3,11 @@
 Geometry config supports an optional `target` for local constraints. It selects
 one checkpoint and visible runtime UI ID. Existing untargeted constraints and
 report schemas retain their behavior. Configs using the new field require a
-reader that supports it. The Web layout payload can carry an optional
-`targetable` marker. Older captures without it cannot satisfy a targeted
-constraint. See [design token and geometry authoring](integration.md#84-author-the-config-and-register-the-evaluator).
+reader that supports it. A targeted Web policy requests `uieval.layout/v1alpha2`
+with exact UI IDs and targetability. Web runs without targeted constraints
+continue to emit `uieval.layout/v1alpha1`. The current reader accepts both
+versions; v1 evidence cannot satisfy a targeted constraint. See [design token
+and geometry authoring](integration.md#84-author-the-config-and-register-the-evaluator).
 
 Integration interruption adds diagnostic `partialIntegration` to the CLI error
 envelope after both interrupted summaries publish. It is the existing validated

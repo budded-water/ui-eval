@@ -25,10 +25,10 @@ const config: GeometryEvaluatorConfig = {
   ],
 }
 
-const checkpoint = (checkpointId: string, backgroundColor: string) => ({
+const checkpoint = (checkpointId: string, backgroundColor: string, exactTargets = false) => ({
   checkpointId,
   layout: validateLayoutEvidencePayload({
-    schemaVersion: "uieval.layout/v1alpha1" as const,
+    schemaVersion: exactTargets ? "uieval.layout/v1alpha2" : "uieval.layout/v1alpha1",
     renderSpace: {
       logicalWidth: 800,
       logicalHeight: 600,
@@ -117,10 +117,10 @@ describe("geometry evaluator", () => {
   })
 
   it("checks only the bound control at the bound checkpoint", () => {
-    const expected = checkpoint("quote-ready", "#ffffff")
-    expected.layout.nodes[0].uiId = "primary-action"
-    expected.layout.nodes[0].targetable = true
-    expected.layout.nodes.push({ ...expected.layout.nodes[0], nodeId: "2", uiId: "other-action" })
+    const expected = checkpoint("quote-ready", "#ffffff", true)
+    Object.assign(expected.layout.nodes[0], { uiId: "primary-action", exactUiId: "primary-action", targetable: true })
+    // A longer ID can share a legacy prefix without sharing the exact identity.
+    expected.layout.nodes.push({ nodeId: "2", uiId: "primary-action", rect: { x: 0, y: 0, width: 10, height: 10 }, visible: true })
     expected.styles.nodes.push({ nodeId: "2", computedStyle: { backgroundColor: "#000000" } })
     const otherState = checkpoint("before-quote", "#000000")
     otherState.layout.nodes[0].uiId = "primary-action"
@@ -139,15 +139,15 @@ describe("geometry evaluator", () => {
   })
 
   it("keeps missing, unplanned and ambiguous target evidence out of passing coverage", () => {
-    const evidence = checkpoint("quote-ready", "#ffffff")
+    const evidence = checkpoint("quote-ready", "#ffffff", true)
     const scoped = { ...config, constraints: config.constraints.map((constraint) => ({
       ...constraint, requireMatch: false, target: { checkpointId: "quote-ready", uiId: "primary-action" },
     })) }
     const evaluate = () => evaluateGeometryEvidence(scoped, [evidence]).results[0]
     expect(evaluate()).toMatchObject({ status: "invalid", invalidReason: "no-match" })
-    evidence.layout.nodes[0].uiId = "primary-action"
+    Object.assign(evidence.layout.nodes[0], { uiId: "primary-action", exactUiId: "primary-action" })
     expect(evaluate()).toMatchObject({ status: "invalid", invalidReason: "missing-evidence" })
-    evidence.layout.nodes[0].targetable = true
+    Object.assign(evidence.layout.nodes[0], { targetable: true })
     expect(evaluateGeometryEvidence(scoped, [evidence], ["before-quote"]).results[0]).toMatchObject({ status: "invalid", invalidReason: "missing-evidence" })
     expect(evaluateGeometryEvidence(scoped, [], ["quote-ready"]).results[0]).toMatchObject({ status: "invalid", invalidReason: "missing-evidence" })
     evidence.styles.nodes[0].computedStyle.backgroundColor = "#000000"

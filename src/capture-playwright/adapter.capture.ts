@@ -656,16 +656,25 @@ describe.skipIf(!browserInstalled)("Playwright Chromium capture", () => {
       await page.locator("#closed-host").evaluate((host) => {
         host.attachShadow({ mode: "closed" }).innerHTML = '<div style="opacity: 0"><slot></slot></div>'
       })
-      const { layout } = await captureDomEvidence(page, space)
+      await page.locator(`button[data-ui-id="${limitId}"]`).evaluate((button) => {
+        Object.defineProperty(button, "checkVisibility", { value: () => { throw new Error("component override") } })
+      })
+      const { layout: ordinary } = await captureDomEvidence(page, space)
+      expect(ordinary.schemaVersion).toBe("uieval.layout/v1alpha1")
+      expect(ordinary.nodes.some((node) => "targetable" in node || "exactUiId" in node)).toBe(false)
+      const { layout } = await captureDomEvidence(page, space, true)
+      if (layout.schemaVersion !== "uieval.layout/v1alpha2") throw new Error("Missing exact target evidence")
       expect(layout.nodes.find((node) => node.uiId === "modal-action")?.visible).toBe(true)
       expect(layout.nodes.filter((node) => node.uiId === "shared-id")).toHaveLength(1)
       expect(layout.nodes.filter((node) => node.uiId === "shadow-alias")).toHaveLength(1)
       expect(layout.nodes.filter((node) => node.uiId === limitId)).toHaveLength(2)
+      expect(layout.nodes.filter((node) => node.exactUiId === limitId)).toHaveLength(1)
       expect(layout.nodes.filter((node) => node.targetable).map((node) => node.uiId)).toEqual([limitId])
       await page.locator("#shadow-host").evaluate((host) => {
         host.shadowRoot!.innerHTML += "<div></div>".repeat(5_000)
       })
-      const incomplete = await captureDomEvidence(page, space)
+      const incomplete = await captureDomEvidence(page, space, true)
+      if (incomplete.layout.schemaVersion !== "uieval.layout/v1alpha2") throw new Error("Missing exact target evidence")
       expect(incomplete.layout.nodes.length).toBeLessThan(5_000)
       expect(incomplete.layout.truncated).toBe(false)
       expect(incomplete.layout.nodes.some((node) => node.uiId === "shadow-alias")).toBe(true)

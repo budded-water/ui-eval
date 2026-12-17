@@ -915,9 +915,12 @@ async function evaluatePlan(options: {
     options.plan,
     options.sourceRevision,
   )
+  const geometryEvaluator = options.evaluatorRegistry.get("geometry")
+  const exactLayoutTargets = geometryEvaluator?.config.constraints.some((constraint) => "target" in constraint && constraint.target !== undefined) ?? false
   const intendedEnvironmentDigest = createIntendedEnvironmentDigest(
     options.plan,
     options.rootOptions.browserChannel,
+    exactLayoutTargets,
   )
   const manifestBase = {
     executionId,
@@ -955,6 +958,7 @@ async function evaluatePlan(options: {
     captureKey,
     sourceRevision: options.sourceRevision,
     build,
+    exactLayoutTargets,
     ...(options.rootOptions.browserChannel
       ? { browserChannel: options.rootOptions.browserChannel }
       : {}),
@@ -1137,7 +1141,6 @@ async function evaluatePlan(options: {
     options.policy,
     visual,
   )
-  const geometryEvaluator = options.evaluatorRegistry.get("geometry")
   const geometry = geometryEvaluator
     ? evaluateGeometryEvidence(
         geometryEvaluator.config,

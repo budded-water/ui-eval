@@ -307,6 +307,7 @@ export function createBuildIdentity(
 export function createIntendedEnvironmentDigest(
   plan: WebResolvedScenarioPlan,
   browserChannel?: string,
+  exactLayoutTargets = false,
 ): Digest {
   return canonicalDigest({
     adapter: "uieval.playwright.chromium@0.1.0",
@@ -315,5 +316,6 @@ export function createIntendedEnvironmentDigest(
     timezone: plan.determinism.timezone,
     theme: plan.theme,
     browserChannel: browserChannel ?? "playwright-chromium",
+    ...(exactLayoutTargets ? { layoutEvidence: "uieval.layout/v1alpha2" } : {}),
   })
 }
