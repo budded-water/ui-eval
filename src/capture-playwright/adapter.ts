@@ -177,6 +177,7 @@ export interface CaptureWebScenarioContext {
   artifactStore: ArtifactStorePort
   browserLaunchOptions?: LaunchOptions
   browserChannel?: string
+  exactLayoutTargets?: boolean
   /** Cancels capture and causes owned Playwright resources to be closed. */
   signal?: AbortSignal
 }
@@ -1325,7 +1326,7 @@ async function captureCheckpoint(
   )
   let domPromise: Promise<DomEvidenceSet> | undefined
   const domEvidence = () => {
-    domPromise ??= captureDomEvidence(state.page, renderSpace).then((evidence) => {
+    domPromise ??= captureDomEvidence(state.page, renderSpace, state.context.exactLayoutTargets).then((evidence) => {
       evidence.fontFamilies.forEach((family) => state.fontFamilies.add(family))
       return evidence
     })

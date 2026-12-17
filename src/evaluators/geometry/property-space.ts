@@ -28,6 +28,8 @@ export interface NormalizedNode {
   readonly role?: string
   readonly accessibleName?: string
   readonly visible: boolean
+  readonly exactUiId?: string
+  readonly targetable?: true
   readonly properties: ReadonlyMap<AbstractProperty, NormalizedValue>
 }
 

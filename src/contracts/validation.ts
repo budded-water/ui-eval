@@ -40,6 +40,7 @@ import {
   EvidencePayloadSchema,
   FindingSchema,
   GeometryEvaluatorConfigSchema,
+  WEB_UI_ID_BYTE_LIMIT,
   LayoutEvidencePayloadSchema,
   MOCK_SERVER_FIXTURE_LIMITS,
   MockServerFixtureConfigSchema,
@@ -649,6 +650,13 @@ function semanticIssues(schema: TSchema, value: unknown): ContractValidationIssu
         "planDigest",
       ),
     ]
+  }
+  if (schema === GeometryEvaluatorConfigSchema) {
+    return (value as GeometryEvaluatorConfig).constraints.flatMap((constraint, index) =>
+      "target" in constraint && constraint.target && Buffer.byteLength(constraint.target.uiId, "utf8") > WEB_UI_ID_BYTE_LIMIT
+        ? [semanticIssue(`/constraints/${index}/target/uiId`, "maxUtf8Bytes", `target UI ID exceeds ${WEB_UI_ID_BYTE_LIMIT} UTF-8 bytes`)]
+        : [],
+    )
   }
   if (schema === DesignContractSchema) {
     const contract = value as DesignContract

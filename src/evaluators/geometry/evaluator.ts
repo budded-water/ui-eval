@@ -128,6 +128,27 @@ export function evaluateGeometryEvidence(
       const result = !complete && compared.status !== "failed" ? missing(constraint)
         : checkpointIds.some((id) => truncated.has(id)) ? partial(compared) : compared
       results.push({ ...result, checkpointId: checkpointIds[0] })
+    } else if (constraint.target) {
+      const { checkpointId, uiId } = constraint.target
+      // Invalid authoring should be reported even when there is no usable capture.
+      evaluateConstraint(constraint, [], config.tokenSet)
+      if (truncated.has(checkpointId)) {
+        results.push({ ...missing(constraint), checkpointId, invalidReason: "truncated-evidence" })
+        continue
+      }
+      const nodes = checkpointIds.includes(checkpointId) ? nodesByCheckpoint.get(checkpointId) : undefined
+      const matches = nodes?.filter((node) => node.exactUiId === uiId)
+      if (matches?.length !== 1) {
+        results.push({ ...missing(constraint), checkpointId, matchedNodes: matches?.length ?? 0,
+          invalidReason: matches === undefined ? "missing-evidence" : matches.length === 0 ? "no-match" : "ambiguous-target" })
+        continue
+      }
+      if (!matches[0].targetable) {
+        results.push({ ...missing(constraint), checkpointId, matchedNodes: 1 })
+        continue
+      }
+      const result = evaluateConstraint({ ...constraint, requireMatch: true, scope: { ...constraint.scope, visibleOnly: true } }, matches, config.tokenSet)
+      results.push({ ...result, checkpointId })
     } else {
       for (const checkpointId of checkpointIds) {
         const nodes = nodesByCheckpoint.get(checkpointId)

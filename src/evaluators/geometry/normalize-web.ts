@@ -210,6 +210,8 @@ export function normalizeWebEvidence(
         ? {}
         : { accessibleName: node.accessibleName }),
       visible: node.visible,
+      ...("exactUiId" in node && node.exactUiId !== undefined ? { exactUiId: node.exactUiId } : {}),
+      ...("targetable" in node && node.targetable ? { targetable: true as const } : {}),
       properties,
     }
   })

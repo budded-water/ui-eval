@@ -8,7 +8,9 @@
   standalone `DesignContract` at gate time, design-node to runtime-node mapping,
   tolerance calibration against a labeled corpus, and any native adapter. The
   token set is therefore sealed inside the evaluator config rather than loaded
-  from a pinned design revision; see docs/limitations.md.
+  from a pinned design revision; see docs/limitations.md. Local constraints
+  can also bind one checkpoint and an explicit runtime UI ID. Projects own
+  the reference-to-runtime mapping.
 
 ## Context
 
@@ -100,8 +102,10 @@ carry. The current evaluator pools the checkpoints within one evaluation and
 requires at least one comparable peer group. Cross-variant and cross-scenario
 aggregation remains planned; a single observation cannot prove equality.
 
-Coverage is planned before reading evidence. Local constraints count once per
-planned checkpoint; equality constraints count once per evaluation. Missing
+Coverage is planned before reading evidence. Untargeted local constraints count
+once per planned checkpoint; a targeted local constraint counts once at the
+specified checkpoint and requires one visible node with the specified UI ID.
+Equality constraints count once per evaluation. Missing
 checkpoints prevent a successful comparison, while observed violations remain
 defects. HTML capability labels derive from actual evaluator provenance and
 canonical coverage rather than a separate capability list.

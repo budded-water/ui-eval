@@ -32,6 +32,7 @@ import {
   evaluateScenario,
   normalizedCandidateEvidenceDigest,
 } from "./evaluate"
+import { createIntendedEnvironmentDigest } from "./identity"
 import { MockServerError } from "./mock-server"
 import { IncompleteCleanupError } from "../runtime/cleanup"
 import { assessScenario } from "../agent/assessment"
@@ -400,13 +401,14 @@ describe("evaluateScenario", () => {
     expect(result.runs[0].executionOutcome).toBe("infra-error")
     expect(result.runs[0].report.spec.provenance.deploymentVerification?.status).toBe("unverified")
   })
-  it.each(["valid", "absent", "corrupt"] as const)("binds geometry %s evidence to JSON and HTML", async (evidenceState) => {
+  it.each(["valid", "absent", "corrupt", "ambiguous"] as const)("binds targeted geometry %s evidence to JSON and HTML", async (evidenceState) => {
     const projectRoot = await project()
     await writeFile(join(projectRoot, "ui-eval/policies/default.json"), JSON.stringify({
       apiVersion: "uieval.io/v1alpha1", kind: "PolicySource", id: "geometry-test", revision: 1, profile: "web-default",
       evaluators: [{ id: "geometry", version: "0.1.0", required: true, weight: 0, config: {
         tokenSet: { ranges: [{ id: "width", unit: "logical-px", min: 1, max: 100 }] },
-        constraints: [{ id: "bounded-width", kind: "value-in-range", property: "box.width", rangeRef: "width" }],
+        constraints: [{ id: "bounded-width", kind: "value-in-range", property: "box.width", rangeRef: "width",
+          target: { checkpointId: "ready", uiId: "design-control" } }],
       } }],
       gates: [{ id: "geometry-clean", hard: true, expression: { metric: "geometry.violations", operator: "eq", value: 0 }, onUnknown: "fail" }],
     }))
@@ -419,13 +421,25 @@ describe("evaluateScenario", () => {
     const result = await evaluateScenario({ projectRoot, scenario: "privacy-desktop" }, {
       ...deps,
       capture: async (plan, context) => {
-        const capture = await successfulCapture(plan, context)
         if (evidenceState === "valid") {
+          const originalEnvironment = {
+            adapter: "uieval.playwright.chromium@0.1.0", device: plan.device, locale: plan.locale,
+            timezone: plan.determinism.timezone, theme: plan.theme, browserChannel: "playwright-chromium",
+          }
+          expect(createIntendedEnvironmentDigest(plan)).toBe(canonicalDigest(originalEnvironment))
+          expect(createIntendedEnvironmentDigest(plan, undefined, true)).not.toBe(canonicalDigest({
+            ...originalEnvironment, layoutEvidence: "uieval.layout/v1alpha2",
+          }))
+        }
+        const capture = await successfulCapture(plan, context)
+        if (evidenceState === "valid" || evidenceState === "ambiguous") {
           const checkpoint = capture.checkpoints[0]
           const record = checkpoint.evidence.find((record) => record.channel === "layout-metadata")!
+          expect(context.exactLayoutTargets).toBe(true)
+          const node = { nodeId: "one", uiId: "design-control", exactUiId: "design-control", visible: true, targetable: true, rect: { x: 0, y: 0, width: 80, height: 20 } }
           record.artifact = await context.artifactStore.put({
-            schemaVersion: "uieval.layout/v1alpha1", renderSpace: checkpoint.renderSpace,
-            nodes: [{ nodeId: "one", visible: true, rect: { x: 0, y: 0, width: 80, height: 20 } }],
+            schemaVersion: "uieval.layout/v1alpha2", renderSpace: checkpoint.renderSpace,
+            nodes: evidenceState === "ambiguous" ? [node, { ...node, nodeId: "two" }] : [node],
           }, { mediaType: "application/json", sensitivity: "internal" })
           const styles = checkpoint.evidence.find((record) => record.channel === "computed-styles")!
           styles.artifact = await context.artifactStore.put({ schemaVersion: "uieval.styles/v1alpha1", nodes: [] }, { mediaType: "application/json", sensitivity: "internal" })

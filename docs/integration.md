@@ -331,6 +331,35 @@ Available metrics are `geometry.violations`, `geometry.failedConstraints`, and
 be decided; gate on it separately if a run must not pass on evidence it could
 not read.
 
+For a design value that applies to one control in one state, add a `target` to
+a local constraint. This example compares the primary action's resolved
+background color to the approved `primary-action-color` value set at the
+`review-ready` checkpoint.
+
+```json
+{
+  "id": "review-action-fill",
+  "kind": "value-in-set",
+  "property": "fill.color",
+  "valueSetRef": "primary-action-color",
+  "target": { "checkpointId": "review-ready", "uiId": "review-primary-action" }
+}
+```
+
+Place `data-ui-id="review-primary-action"` on the actual document-tree control.
+Use at most 256 UTF-8 bytes. Capture
+layout and styles at the named checkpoint and use its normal assertions for
+visible copy or interaction state. Use one value per semantic role when the
+approved design specifies an exact color. Keep the reference revision and
+projection in the candidate's acceptance record. The same checkpoint can also
+carry a [local image comparison](#11-optional-local-image-comparison).
+
+Each targeted constraint counts once and requires exactly one matching visible
+node. Missing or unplanned checkpoints, absent or duplicate IDs, and incomplete
+evidence cannot satisfy the constraint. Other checkpoints and neighboring
+controls do not participate. `cross-node-equal` continues to compare groups
+across the applicable checkpoints.
+
 ### 8.5 Keep the sealed token set in step with its source
 
 The token set is copied into the evaluator config and sealed there. It does not

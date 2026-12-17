@@ -1,5 +1,13 @@
 # Security Model
 
+For targeted geometry, Web capture marks a layout target only when its UI ID
+fits the evidence limit, is absent from sensitive subtrees or open shadow
+roots, and Chromium confirms visibility. The shadow identity scan is bounded.
+An exhausted scan withholds targeted observations while retaining general
+layout evidence. Shadow-root nodes are outside layout and styles capture.
+Targeting does not attest occlusion by unrelated layers. Chromium can decline
+to confirm visibility in a top layer that escapes ancestor opacity.
+
 The supplemental report renderer reads an explicitly selected local record and
 escapes its text. The HTML references only regular PNG-named siblings of the
 record and uses a restrictive content security policy. Keep the record and

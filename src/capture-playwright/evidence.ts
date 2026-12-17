@@ -1,6 +1,7 @@
 import type { ConsoleMessage, Page, Request, Response } from "playwright"
 
 import { WEB_EVIDENCE_NODE_LIMIT } from "../contracts/model"
+import { WEB_UI_ID_BYTE_LIMIT } from "../contracts/schemas"
 import type {
   AssertionSpec,
   ConsoleEvidencePayload,
@@ -447,6 +448,7 @@ export function crashPayload(
 export async function captureDomEvidence(
   page: Page,
   renderSpace: RenderSpace,
+  exactLayoutTargets = false,
 ): Promise<DomEvidenceSet> {
   const snapshot = await page.evaluate((limits) => {
     const elements: Element[] = []
@@ -459,17 +461,38 @@ export async function captureDomEvidence(
     const truncated = current !== null
     const ids = new Map<Element, string>()
     elements.forEach((element, index) => ids.set(element, `node-${index}`))
+    const sensitiveNodes = new Set(elements.filter((element) => element.closest(
+      '[data-ui-eval-sensitive], [data-sensitive], input[type="password"]',
+    )))
+    const unavailableUiIds = new Set(Array.from(limits.exactLayoutTargets ? sensitiveNodes : [], (element) =>
+      element.getAttribute("data-ui-id")?.slice(0, limits.attributeCharacters),
+    ))
+    // Capture metadata for the document tree only. Shadow nodes participate in
+    // collision detection, but never become an alternative layout target.
+    const shadowRoots = limits.exactLayoutTargets ? elements.flatMap((element) => element.shadowRoot ? [element.shadowRoot] : []) : []
+    let remainingIdentityNodes = limits.nodes - elements.length
+    for (const root of shadowRoots) {
+      const shadowWalker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT)
+      let shadowNode = shadowWalker.nextNode() as Element | null
+      while (shadowNode && remainingIdentityNodes > 0) {
+        remainingIdentityNodes--
+        unavailableUiIds.add(shadowNode.getAttribute("data-ui-id")?.slice(0, limits.attributeCharacters))
+        if (shadowNode.shadowRoot) shadowRoots.push(shadowNode.shadowRoot)
+        shadowNode = shadowWalker.nextNode() as Element | null
+      }
+      if (shadowNode) {
+        remainingIdentityNodes = -1
+        break
+      }
+    }
 
     const nodes = elements.map((element) => {
       const style = getComputedStyle(element)
+      const parent = element.parentElement
       const rect = element.getBoundingClientRect()
       const ariaDisabled = element.getAttribute("aria-disabled") === "true"
       const disabled = "disabled" in element && Boolean((element as HTMLInputElement).disabled)
-      const sensitive = Boolean(
-        element.closest(
-          '[data-ui-eval-sensitive], [data-sensitive], input[type="password"]',
-        ),
-      )
+      const sensitive = sensitiveNodes.has(element)
       let directText = ""
       for (const node of Array.from(element.childNodes)) {
         if (node.nodeType !== Node.TEXT_NODE) continue
@@ -506,13 +529,21 @@ export async function captureDomEvidence(
       const rawAccessibleName =
         ariaLabel ?? alt ?? title
 
+      let targetable = false
+      if (limits.exactLayoutTargets && !sensitive && uiId !== undefined && remainingIdentityNodes >= 0 && !unavailableUiIds.has(uiId)) {
+        try {
+          targetable = Element.prototype.checkVisibility.call(element, { opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
+        } catch {
+          // Keep general evidence available when the native visibility probe is unavailable.
+        }
+      }
+
       return {
         sensitive,
         nodeId: ids.get(element) ?? "node-unknown",
-        parentNodeId: element.parentElement
-          ? ids.get(element.parentElement)
-          : undefined,
+        parentNodeId: parent ? ids.get(parent) : undefined,
         uiId: sensitive ? undefined : uiId,
+        targetable,
         testId: sensitive ? undefined : testId,
         role: sensitive ? undefined : role,
         accessibleName:
@@ -574,6 +605,7 @@ export async function captureDomEvidence(
     }
   }, {
     nodes: WEB_EVIDENCE_NODE_LIMIT,
+    exactLayoutTargets,
     attributeCharacters: MAX_DOM_IDENTIFIER_BYTES * 2,
     styleCharacters: 1_024,
     textCharacters: MAX_DOM_TEXT_BYTES * 2,
@@ -596,11 +628,7 @@ export async function captureDomEvidence(
       rect,
       computedStyle,
     }) => {
-      const safeUiId = sensitive
-        ? undefined
-        : uiId === undefined
-          ? undefined
-          : truncateUtf8(uiId, MAX_DOM_IDENTIFIER_BYTES).value
+      const safeUiId = sensitive || uiId === undefined ? undefined : truncateUtf8(uiId, MAX_DOM_IDENTIFIER_BYTES).value
       const safeTestId = sensitive
         ? undefined
         : testId === undefined
@@ -644,6 +672,26 @@ export async function captureDomEvidence(
       }
     },
   )
+  const layout = {
+    truncated: snapshot.truncated,
+    renderSpace,
+    nodes: nodes.map(({ nodeId, parentNodeId, uiId, testId, role, accessibleName, rect, visible }) => ({
+      nodeId,
+      ...(parentNodeId === undefined ? {} : { parentNodeId }),
+      ...(uiId === undefined ? {} : { uiId }),
+      ...(testId === undefined ? {} : { testId }),
+      ...(role === undefined ? {} : { role }),
+      ...(accessibleName === undefined ? {} : { accessibleName }),
+      rect,
+      visible,
+    })),
+  }
+  const exactNodes = exactLayoutTargets ? layout.nodes.map((node, index) => {
+    const raw = snapshot.nodes[index]
+    if (!raw.uiId || Buffer.byteLength(raw.uiId, "utf8") > WEB_UI_ID_BYTE_LIMIT) return node
+    return { ...node, exactUiId: raw.uiId, ...(raw.targetable ? { targetable: true as const } : {}) }
+  }) : undefined
+
   return {
     dom: {
       schemaVersion: "uieval.dom/v1alpha1",
@@ -652,32 +700,9 @@ export async function captureDomEvidence(
       title: redactText(snapshot.title),
       nodes,
     },
-    layout: {
-      schemaVersion: "uieval.layout/v1alpha1",
-      truncated: snapshot.truncated,
-      renderSpace,
-      nodes: nodes.map(
-        ({
-          nodeId,
-          parentNodeId,
-          uiId,
-          testId,
-          role,
-          accessibleName,
-          rect,
-          visible,
-        }) => ({
-          nodeId,
-          ...(parentNodeId === undefined ? {} : { parentNodeId }),
-          ...(uiId === undefined ? {} : { uiId }),
-          ...(testId === undefined ? {} : { testId }),
-          ...(role === undefined ? {} : { role }),
-          ...(accessibleName === undefined ? {} : { accessibleName }),
-          rect,
-          visible,
-        }),
-      ),
-    },
+    layout: exactNodes === undefined
+      ? { ...layout, schemaVersion: "uieval.layout/v1alpha1" }
+      : { ...layout, schemaVersion: "uieval.layout/v1alpha2", nodes: exactNodes },
     styles: {
       schemaVersion: "uieval.styles/v1alpha1",
       truncated: snapshot.truncated,

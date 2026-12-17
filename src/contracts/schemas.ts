@@ -2,6 +2,7 @@ import { Type, type TSchema } from "@sinclair/typebox"
 
 const strict = { additionalProperties: false } as const
 const nonEmpty = { minLength: 1 } as const
+export const WEB_UI_ID_BYTE_LIMIT = 256
 
 export const ContractVersionSchema = Type.Literal("uieval.io/v1alpha1")
 export const DigestSchema = Type.String({
@@ -456,6 +457,14 @@ const constraintBase = {
   requireMatch: Type.Optional(Type.Boolean()),
 }
 
+const localConstraintBase = {
+  ...constraintBase,
+  target: Type.Optional(Type.Object({
+    checkpointId: Type.String(nonEmpty),
+    uiId: Type.String({ ...nonEmpty, maxLength: WEB_UI_ID_BYTE_LIMIT }),
+  }, strict)),
+}
+
 const NumericGeometryPropertySchema = Type.Exclude(AbstractPropertySchema, Type.Union([
   Type.Literal("fill.color"), Type.Literal("text.color"), Type.Literal("stroke.color"),
   Type.Literal("text.family"), Type.Literal("effect.shadow"),
@@ -465,7 +474,7 @@ const NumericGeometryPropertySchema = Type.Exclude(AbstractPropertySchema, Type.
 export const GeometryConstraintSchema = Type.Union([
   Type.Object(
     {
-      ...constraintBase,
+      ...localConstraintBase,
       kind: Type.Literal("value-in-set"),
       property: AbstractPropertySchema,
       valueSetRef: Type.String(nonEmpty),
@@ -474,7 +483,7 @@ export const GeometryConstraintSchema = Type.Union([
   ),
   Type.Object(
     {
-      ...constraintBase,
+      ...localConstraintBase,
       kind: Type.Literal("value-on-scale"),
       property: NumericGeometryPropertySchema,
       scaleRef: Type.String(nonEmpty),
@@ -484,7 +493,7 @@ export const GeometryConstraintSchema = Type.Union([
   ),
   Type.Object(
     {
-      ...constraintBase,
+      ...localConstraintBase,
       kind: Type.Literal("value-in-range"),
       property: NumericGeometryPropertySchema,
       rangeRef: Type.String(nonEmpty),
@@ -502,7 +511,7 @@ export const GeometryConstraintSchema = Type.Union([
   ),
   Type.Object(
     {
-      ...constraintBase,
+      ...localConstraintBase,
       kind: Type.Literal("ratio"),
       numerator: NumericGeometryPropertySchema,
       denominator: NumericGeometryPropertySchema,
@@ -1925,25 +1934,32 @@ export const DomEvidencePayloadSchema = Type.Object(
   strict,
 )
 
-export const LayoutEvidencePayloadSchema = Type.Object(
-  {
+const LayoutEvidenceFields = {
+  truncated: Type.Optional(Type.Boolean()),
+  renderSpace: RenderSpaceSchema,
+}
+const LayoutNodeFields = {
+  ...RuntimeNodeIdentityFields,
+  parentNodeId: Type.Optional(Type.String(nonEmpty)),
+  rect: RectSchema,
+  visible: Type.Boolean(),
+}
+export const LayoutEvidencePayloadSchema = Type.Union([
+  Type.Object({
+    ...LayoutEvidenceFields,
     schemaVersion: Type.Literal("uieval.layout/v1alpha1"),
-    truncated: Type.Optional(Type.Boolean()),
-    renderSpace: RenderSpaceSchema,
-    nodes: Type.Array(
-      Type.Object(
-        {
-          ...RuntimeNodeIdentityFields,
-          parentNodeId: Type.Optional(Type.String(nonEmpty)),
-          rect: RectSchema,
-          visible: Type.Boolean(),
-        },
-        strict,
-      ),
-    ),
-  },
-  strict,
-)
+    nodes: Type.Array(Type.Object(LayoutNodeFields, strict)),
+  }, strict),
+  Type.Object({
+    ...LayoutEvidenceFields,
+    schemaVersion: Type.Literal("uieval.layout/v1alpha2"),
+    nodes: Type.Array(Type.Object({
+      ...LayoutNodeFields,
+      exactUiId: Type.Optional(Type.String({ ...nonEmpty, maxLength: WEB_UI_ID_BYTE_LIMIT })),
+      targetable: Type.Optional(Type.Literal(true)),
+    }, strict)),
+  }, strict),
+])
 
 export const StylesEvidencePayloadSchema = Type.Object(
   {
