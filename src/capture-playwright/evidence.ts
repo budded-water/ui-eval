@@ -460,7 +460,7 @@ export async function captureDomEvidence(
     const truncated = current !== null
     const ids = new Map<Element, string>()
     elements.forEach((element, index) => ids.set(element, `node-${index}`))
-    const transparent = new Map<Element, boolean>()
+    const opacityState = new Map<Element, { transparent: boolean; topLayer: boolean }>()
     const sensitiveNodes = new Set(elements.filter((element) => element.closest(
       '[data-ui-eval-sensitive], [data-sensitive], input[type="password"]',
     )))
@@ -492,10 +492,12 @@ export async function captureDomEvidence(
       const ancestry: Element[] = []
       let ancestor: Element | null = element
       let isTransparent = false
+      let inTopLayer = false
       while (ancestor) {
-        const observed = transparent.get(ancestor)
+        const observed = opacityState.get(ancestor)
         if (observed !== undefined) {
-          isTransparent = observed
+          isTransparent = observed.transparent
+          inTopLayer = observed.topLayer
           break
         }
         ancestry.push(ancestor)
@@ -504,11 +506,14 @@ export async function captureDomEvidence(
           isTransparent = true
           break
         }
-        if (ancestor.matches(":is(:modal, :popover-open, :fullscreen)")) break
+        if (ancestor.matches(":is(:modal, :popover-open, :fullscreen)")) {
+          inTopLayer = true
+          break
+        }
         const treeRoot = ancestor.getRootNode()
         ancestor = ancestor.assignedSlot ?? ancestor.parentElement ?? (treeRoot instanceof ShadowRoot ? treeRoot.host : null)
       }
-      for (const node of ancestry) transparent.set(node, isTransparent)
+      for (const node of ancestry) opacityState.set(node, { transparent: isTransparent, topLayer: inTopLayer })
       const rect = element.getBoundingClientRect()
       const ariaDisabled = element.getAttribute("aria-disabled") === "true"
       const disabled = "disabled" in element && Boolean((element as HTMLInputElement).disabled)
@@ -574,7 +579,10 @@ export async function captureDomEvidence(
           rect.height > 0 &&
           style.display !== "none" &&
           style.visibility === "visible" &&
-          !isTransparent,
+          !isTransparent &&
+          // Chromium sees closed slots, but its opacity check follows even the
+          // DOM ancestors that a known top-layer root escapes.
+          (inTopLayer || element.checkVisibility({ opacityProperty: true, visibilityProperty: true })),
         enabled: !disabled && !ariaDisabled,
         rect: {
           x: rect.x,
@@ -610,7 +618,7 @@ export async function captureDomEvidence(
           ? href
           : `${window.location.origin}/__ui_eval_truncated_url__`,
       title: document.title.slice(0, limits.textCharacters),
-      truncated,
+      truncated: truncated || remainingIdentityNodes < 0,
       nodes,
     }
   }, {
