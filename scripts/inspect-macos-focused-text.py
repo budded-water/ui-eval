@@ -58,8 +58,7 @@ def retain_text(observations: list, projected: dict) -> None:
 
 
 def reconcile_text(original: list, focused: list) -> list:
-    trusted = [(text_key(item['value']), item['bounds']) for item in original + focused
-               if item['confidence'] >= 0.65]
+    readings = [(text_key(item['value']), item['bounds']) for item in original + focused]
     resolved = list(original)
     ordered = sorted(focused, key=lambda item: (
         -item['confidence'], text_key(item['value']),
@@ -68,7 +67,7 @@ def reconcile_text(original: list, focused: list) -> list:
     for item in ordered:
         label = text_key(item['value'])
         if label and not any(label != whole and label in whole and overlaps(item['bounds'], bounds)
-                             for whole, bounds in trusted):
+                             for whole, bounds in readings):
             retain_text(resolved, item)
     return resolved
 

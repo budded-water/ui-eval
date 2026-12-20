@@ -71,9 +71,9 @@ from one to four, and known regions in original screenshot pixels. Run the
 same crop plan for prior and current candidates. The original text stays in
 evidence. A more confident overlapping observation of the same string can
 upgrade recognition confidence while retaining the original bounds. Additional
-crop observations are reconciled in a stable order. An overlapping fragment of a confidently
-recognized longer line cannot upgrade the copy evidence. The tool records the
-image and crop digests. It adds observations without claiming complete text
+crop observations are reconciled in a stable order. An overlapping fragment
+of a possible longer line cannot upgrade the copy evidence. The tool records
+the image and crop digests. It adds observations without claiming complete text
 coverage.
 
     python3 scripts/inspect-macos-focused-text.py /tmp/inspect-macos-visual \

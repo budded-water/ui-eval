@@ -18,12 +18,14 @@ class FocusedTextTests(unittest.TestCase):
     def test_a_cropped_fragment_cannot_promote_an_incomplete_caption(self):
         line = {'x': .2, 'y': .3, 'width': .5, 'height': .06}
         fragment = {'x': .48, 'y': .3, 'width': .22, 'height': .06}
-        observations = [
-            {'value': 'Do Not Continue', 'confidence': .95, 'bounds': line},
-            {'value': 'Continue', 'confidence': .5, 'bounds': fragment},
-        ]
         clipped = {'value': 'Continue', 'confidence': .99, 'bounds': fragment}
-        self.assertEqual(tool['reconcile_text'](observations, [clipped]), observations)
+        for confidence in (.95, .64):
+            with self.subTest(confidence=confidence):
+                observations = [
+                    {'value': 'Do Not Continue', 'confidence': confidence, 'bounds': line},
+                    {'value': 'Continue', 'confidence': .5, 'bounds': fragment},
+                ]
+                self.assertEqual(tool['reconcile_text'](observations, [clipped]), observations)
 
     def test_fragment_reconciliation_is_independent_of_crop_order(self):
         line = {'x': .2, 'y': .3, 'width': .5, 'height': .06}
