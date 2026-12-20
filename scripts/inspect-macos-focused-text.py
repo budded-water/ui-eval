@@ -52,7 +52,7 @@ def retain_text(observations: list, projected: dict) -> None:
     for index, original in enumerate(observations):
         if text_key(original['value']) == label and overlaps(original['bounds'], projected['bounds']):
             if projected['confidence'] > original['confidence']:
-                observations[index] = projected
+                observations[index] = {**original, 'confidence': projected['confidence']}
             return
     observations.append(projected)
 
@@ -61,7 +61,11 @@ def reconcile_text(original: list, focused: list) -> list:
     trusted = [(text_key(item['value']), item['bounds']) for item in original + focused
                if item['confidence'] >= 0.65]
     resolved = list(original)
-    for item in focused:
+    ordered = sorted(focused, key=lambda item: (
+        -item['confidence'], text_key(item['value']),
+        *(item['bounds'][field] for field in ('y', 'x', 'height', 'width')), item['value'],
+    ))
+    for item in ordered:
         label = text_key(item['value'])
         if label and not any(label != whole and label in whole and overlaps(item['bounds'], bounds)
                              for whole, bounds in trusted):

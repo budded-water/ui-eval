@@ -35,6 +35,17 @@ class FocusedTextTests(unittest.TestCase):
             with self.subTest(crops=crops):
                 self.assertCountEqual(tool['reconcile_text']([], list(crops)), [whole, second])
 
+    def test_shifted_crops_keep_the_same_possible_anchors_in_either_order(self):
+        def entry(x, confidence):
+            return {'value': 'Label', 'confidence': confidence,
+                    'bounds': {'x': x, 'y': .3, 'width': .1, 'height': .05}}
+
+        original, middle, right = entry(.1, .8), entry(.135, .9), entry(.17, .95)
+        expected = [entry(.1, .9), right]
+        for crops in ([middle, right], [right, middle]):
+            with self.subTest(crops=crops):
+                self.assertEqual(tool['reconcile_text']([original], crops), expected)
+
     def test_broad_crop_cannot_erase_original_text(self):
         first = {'x': .2, 'y': .3, 'width': .1, 'height': .05}
         original = [{'value': 'Cancel', 'confidence': .95, 'bounds': first}]
