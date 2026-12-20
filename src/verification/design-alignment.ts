@@ -344,9 +344,20 @@ function similarSurfaceShare(png: PNG, rect: Rect) {
     }
   })
   if (opaque / sample.area + roundingTolerance < 0.95) return undefined
+  const midpoint = opaque / 2
+  const tieTolerance = opaque * roundingTolerance
   const medians = channels.map((weights) => {
     let cumulative = 0
-    return weights.findIndex((weight) => (cumulative += weight) >= opaque / 2)
+    for (const [value, weight] of weights.entries()) {
+      if (weight === 0) continue
+      cumulative += weight
+      if (cumulative > midpoint + tieTolerance) return value
+      if (Math.abs(cumulative - midpoint) <= tieTolerance) {
+        const upper = weights.findIndex((nextWeight, index) => index > value && nextWeight > 0)
+        return upper === -1 ? value : (value + upper) / 2
+      }
+    }
+    return 255
   })
   const noiseTolerance = 3
   let nearMedian = 0

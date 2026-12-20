@@ -70,8 +70,10 @@ falls below full-frame OCR confidence. Declare a workflow state, mode, scale
 from one to four, and known regions in original screenshot pixels. Run the
 same crop plan for prior and current candidates. The original text stays in
 evidence. A more confident overlapping observation of the same string can
-replace its weaker duplicate. The tool records the image and crop digests.
-It adds observations without claiming complete text coverage.
+replace its weaker duplicate. An overlapping fragment of a confidently
+recognized longer line cannot upgrade the copy evidence. The tool records the
+image and crop digests. It adds observations without claiming complete text
+coverage.
 
     python3 scripts/inspect-macos-focused-text.py /tmp/inspect-macos-visual \
       normalized.png inspection.json crop-plan.json new-focused-output

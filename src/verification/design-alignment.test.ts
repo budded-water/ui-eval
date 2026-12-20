@@ -571,6 +571,21 @@ describe("same-state design alignment", () => {
       { ...candidate, pngSha256: sha256(bytes) }, bytes, bytes, sourceCandidate).status).toBe("passed")
   })
 
+  it("rejects a flat surface with symmetrically dithered middle values", () => {
+    const image = new PNG({ width: 8, height: 8 })
+    for (let index = 0; index < 64; index++) {
+      const gray = index % 2 === 0 ? 242 : 248
+      image.data.set([gray, gray, gray, 255], index * 4)
+    }
+    const bytes = PNG.sync.write(image)
+    const spec = { ...contract, required: ["asset"], checks: [{
+      id: "map-texture", kind: "texture", basis: "A lightly dithered placeholder remains a flat map",
+      candidateRegion: screen, maxDominantShare: 0.85,
+    }] }
+    expect(assessDesignAlignment(spec, { ...reference, pngSha256: sha256(bytes) },
+      { ...candidate, pngSha256: sha256(bytes) }, bytes, bytes, sourceCandidate).status).toBe("failed")
+  })
+
   it("rejects a perfectly uniform texture even when the cap rounds close to one", () => {
     const image = new PNG({ width: 8, height: 8 })
     image.data.fill(255)

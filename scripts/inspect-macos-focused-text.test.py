@@ -15,6 +15,16 @@ class FocusedTextTests(unittest.TestCase):
         self.assertEqual([(item['value'], item['confidence']) for item in observations],
                          [('Wrong label', .95), ('Field label', .99)])
 
+    def test_a_cropped_fragment_cannot_promote_an_incomplete_caption(self):
+        line = {'x': .2, 'y': .3, 'width': .5, 'height': .06}
+        fragment = {'x': .48, 'y': .3, 'width': .22, 'height': .06}
+        observations = [
+            {'value': 'Do Not Continue', 'confidence': .95, 'bounds': line},
+            {'value': 'Continue', 'confidence': .5, 'bounds': fragment},
+        ]
+        tool['retain_text'](observations, {'value': 'Continue', 'confidence': .99, 'bounds': fragment})
+        self.assertEqual([item['confidence'] for item in observations], [.95, .5])
+
     def test_keeps_the_same_label_in_distinct_regions(self):
         first = {'x': .1, 'y': .3, 'width': .1, 'height': .06}
         second = {**first, 'x': .8}

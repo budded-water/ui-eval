@@ -49,8 +49,15 @@ def retain_text(observations: list, projected: dict) -> None:
     label = text_key(projected['value'])
     if not label:
         return
-    for index, original in enumerate(observations):
-        if text_key(original['value']) == label and overlaps(original['bounds'], projected['bounds']):
+    overlapping = [(index, original, text_key(original['value']))
+                   for index, original in enumerate(observations)
+                   if overlaps(original['bounds'], projected['bounds'])]
+    # A tighter crop can confidently read a fragment of a longer caption.
+    if any(label != whole and label in whole and original['confidence'] >= 0.65
+           for _, original, whole in overlapping):
+        return
+    for index, original, whole in overlapping:
+        if whole == label:
             if projected['confidence'] > original['confidence']:
                 observations[index] = projected
             return
