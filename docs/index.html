@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="source-sha256" content="865e371efd946a3dbf641f5a931d48d010519e7dcfb872662955b4433d9d44de">
+  <meta name="source-sha256" content="460d05e15660b600eedd5c350b504b0ce8e7bdd35e70a864b76778112b9a8b04">
   <title>UI Eval technical documentation</title>
   <style>
     :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; background: #f4f6fb; color: #172033; }
@@ -60,7 +60,7 @@
       <header class="hero">
         <h1>UI Eval technical documentation</h1>
         <p>Generated reading view for the standalone evidence-first UI conformance engine. The linked Markdown files are canonical; this HTML is rebuilt and checked in CI.</p>
-        <footer>Source set SHA-256: 865e371efd946a3dbf641f5a931d48d010519e7dcfb872662955b4433d9d44de</footer>
+        <footer>Source set SHA-256: 460d05e15660b600eedd5c350b504b0ce8e7bdd35e70a864b76778112b9a8b04</footer>
       </header>
       <section id="design-overview" class="document">
         <div class="source"><span>System design and flows</span><code>docs/design-overview.md</code></div>
@@ -3087,6 +3087,11 @@ Session ready/stopped messages assert candidate-owned setup and teardown; they
 do not independently prove device state, backend isolation or cleanup of escaped
 processes. The engine performs no framework-specific bootstrap by itself.</p>
 <p>UI Eval currently proves deterministic execution, explicit interaction assertions, runtime health, required-evidence completeness, and optional raw pixel change for a constrained web scenario. It does not produce a universal UI quality score.</p>
+<p>The standalone <a href="screenshot-alignment.md">screenshot alignment command</a> tests
+explicit criteria against supplied captures. It does not decide whether two
+screens depict the same state, discover missing criteria, or attest the
+supplied OCR and interaction receipts. Optional text measurement uses macOS
+Vision. The output is separate from the native, Web and release verdicts.</p>
 <p>This page is part of the product contract. A schema field or future-facing type does not override these runtime limits.</p>
 <p>Native-pilot App reuse (<code>restartApp: false</code>) preserves existing navigation and
 session state. Candidate setup must make that state ready; an interaction pass

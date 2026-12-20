@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "state",
+    "mode",
+    "sourceSha256",
+    "pngSha256"
+  ],
+  "properties": {
+    "state": {
+      "minLength": 1,
+      "maxLength": 160,
+      "type": "string"
+    },
+    "mode": {
+      "minLength": 1,
+      "maxLength": 160,
+      "type": "string"
+    },
+    "sourceSha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "pngSha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "text": {
+      "maxItems": 2000,
+      "type": "array",
+      "items": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "confidence",
+          "bounds"
+        ],
+        "properties": {
+          "value": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "confidence": {
+            "minimum": 0,
+            "maximum": 1,
+            "type": "number"
+          },
+          "bounds": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "x": {
+                "minimum": 0,
+                "maximum": 1,
+                "type": "number"
+              },
+              "y": {
+                "minimum": 0,
+                "maximum": 1,
+                "type": "number"
+              },
+              "width": {
+                "minimum": 0,
+                "maximum": 1,
+                "type": "number"
+              },
+              "height": {
+                "minimum": 0,
+                "maximum": 1,
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    },
+    "textCoverage": {
+      "minItems": 1,
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "x": {
+            "minimum": 0,
+            "maximum": 1,
+            "type": "number"
+          },
+          "y": {
+            "minimum": 0,
+            "maximum": 1,
+            "type": "number"
+          },
+          "width": {
+            "minimum": 0,
+            "maximum": 1,
+            "type": "number"
+          },
+          "height": {
+            "minimum": 0,
+            "maximum": 1,
+            "type": "number"
+          }
+        }
+      }
+    },
+    "interactions": {
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "status",
+          "receiptSha256"
+        ],
+        "properties": {
+          "action": {
+            "minLength": 1,
+            "maxLength": 160,
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "const": "passed",
+                "type": "string"
+              },
+              {
+                "const": "failed",
+                "type": "string"
+              }
+            ]
+          },
+          "receiptSha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

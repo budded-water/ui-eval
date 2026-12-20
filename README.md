@@ -54,6 +54,10 @@ official CLI. It does not extend the Web policy pipeline or real-device coverage
 
 See [Current limitations](docs/limitations.md) before treating a result as a release gate. In particular, current visual comparison is advisory; authoritative design sync, baselines, waivers, full native-app evaluation, and a hosted control plane are not implemented. Geometry evaluation is optional and runs only when a policy registers `geometry@0.1.0` with a sealed config. The constrained repair loop is documented in [Constrained Agent Loop](docs/agent.md).
 
+[Screenshot alignment](docs/screenshot-alignment.md) describes an optional local
+command for explicit copy, layout, color and asset checks on already captured
+same-state evidence.
+
 ## Requirements
 
 - Node.js 20 or newer.

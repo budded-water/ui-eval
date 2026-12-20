@@ -85,6 +85,12 @@ processes. The engine performs no framework-specific bootstrap by itself.
 
 UI Eval currently proves deterministic execution, explicit interaction assertions, runtime health, required-evidence completeness, and optional raw pixel change for a constrained web scenario. It does not produce a universal UI quality score.
 
+The standalone [screenshot alignment command](screenshot-alignment.md) tests
+explicit criteria against supplied captures. It does not decide whether two
+screens depict the same state, discover missing criteria, or attest the
+supplied OCR and interaction receipts. Optional text measurement uses macOS
+Vision. The output is separate from the native, Web and release verdicts.
+
 This page is part of the product contract. A schema field or future-facing type does not override these runtime limits.
 
 Native-pilot App reuse (`restartApp: false`) preserves existing navigation and

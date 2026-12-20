@@ -16,6 +16,7 @@ import { WechatReviewResultSchema } from "../wechat-pilot/review"
 import { WechatAssessmentScopeSchema } from "../wechat-pilot/assess"
 import { EnginePinSchema, IntegrationSuiteSchema } from "../integration/config"
 import { IntegrationResultSchema } from "../integration/model"
+import { DesignAlignmentContractSchema, DesignAlignmentEvidenceSchema } from "../verification/design-alignment"
 import { VerificationPlanSchema, VerificationEvidenceSchema, VerificationAssessmentSchema, VerificationRecordSchema } from "./verification"
 import {
   IntegrationSessionSchema, IntegrationSessionStartSchema, IntegrationSessionReadySchema,
@@ -79,6 +80,8 @@ const schemaFiles: ReadonlyArray<readonly [string, TSchema]> = [
   ["resolved-scenario-plan.schema.json", ResolvedScenarioPlanSchema],
   ["sealed-run-manifest.schema.json", SealedRunManifestSchema],
   ["design-contract.schema.json", DesignContractSchema],
+  ["design-alignment-contract.schema.json", DesignAlignmentContractSchema],
+  ["design-alignment-evidence.schema.json", DesignAlignmentEvidenceSchema],
   ["geometry-evaluator-config.schema.json", GeometryEvaluatorConfigSchema],
   ["mock-server-fixture-config.schema.json", MockServerFixtureConfigSchema],
   ["capture-bundle.schema.json", CaptureBundleSchema],
