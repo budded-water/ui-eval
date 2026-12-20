@@ -571,6 +571,18 @@ describe("same-state design alignment", () => {
       { ...candidate, pngSha256: sha256(bytes) }, bytes, bytes, sourceCandidate).status).toBe("passed")
   })
 
+  it("rejects a perfectly uniform texture even when the cap rounds close to one", () => {
+    const image = new PNG({ width: 8, height: 8 })
+    image.data.fill(255)
+    const bytes = PNG.sync.write(image)
+    const spec = { ...contract, required: ["asset"], checks: [{
+      id: "map-texture", kind: "texture", basis: "An actual map contains more than a flat fill",
+      candidateRegion: screen, maxDominantShare: 0.9999999999999998,
+    }] }
+    expect(assessDesignAlignment(spec, { ...reference, pngSha256: sha256(bytes) },
+      { ...candidate, pngSha256: sha256(bytes) }, bytes, bytes, sourceCandidate).status).toBe("failed")
+  })
+
   it("leaves otherwise valid interlaced PNG inputs pending", () => {
     const bytes = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAAEFsT2yAAAAE0lEQVR4nGP4z8AARkCC4T8YAABLxwn3Qam/GAAAAABJRU5ErkJggg==", "base64")
     expect(PNG.sync.read(bytes)).toMatchObject({ width: 2, height: 2 })

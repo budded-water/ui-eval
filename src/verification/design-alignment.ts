@@ -486,7 +486,7 @@ function checkOne(
     if (!candidateRegion) return finding("inconclusive", "The content region is out of bounds or ambiguous.")
     const share = similarSurfaceShare(after, candidateRegion)
     if (share === undefined) return finding("inconclusive", "The content sample is not an opaque rendered surface.")
-    return finding(share > rule.maxDominantShare + roundingTolerance ? "failed" : "passed",
+    return finding(share === 1 || share > rule.maxDominantShare + roundingTolerance ? "failed" : "passed",
       `Near-uniform color share ${share} / ${rule.maxDominantShare} in the content region.`)
   }
   const referenceRegion = locate(rule.referenceRegion, reference, spec.referenceFrame)

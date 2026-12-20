@@ -33,6 +33,12 @@ class FocusedTextTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'region must fit'):
             tool['validate_regions'](plan, 10, 14)
 
+    def test_rejects_case_insensitive_collisions(self):
+        first = {'id': 'Label', 'x': 0, 'y': 0, 'width': 3, 'height': 3}
+        plan = {'scale': 2, 'regions': [first, {**first, 'id': 'label'}]}
+        with self.assertRaisesRegex(ValueError, 'distinct filename-safe id'):
+            tool['validate_regions'](plan, 10, 14)
+
 
 if __name__ == '__main__':
     unittest.main()

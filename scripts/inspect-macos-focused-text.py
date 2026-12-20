@@ -11,7 +11,7 @@ import sys
 from unicodedata import normalize
 
 
-def read_json(path: Path) -> dict:
+def read_json(path: Path) -> tuple[dict, str]:
     with path.open('rb') as source:
         raw = source.read(1024 * 1024 + 1)
     if len(raw) > 1024 * 1024:
@@ -19,7 +19,7 @@ def read_json(path: Path) -> dict:
     value = json.loads(raw.decode('utf-8'))
     if not isinstance(value, dict):
         raise ValueError('Expected a JSON object.')
-    return value
+    return value, sha256(raw).hexdigest()
 
 
 def digest(path: Path) -> str:
@@ -74,9 +74,9 @@ def validate_regions(plan: dict, width: int, height: int) -> None:
     budget = 0
     for region in regions:
         name = region['id']
-        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,63}', name) or name in seen:
+        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{0,63}', name) or name.casefold() in seen:
             raise ValueError('Every region needs a distinct filename-safe id.')
-        seen.add(name)
+        seen.add(name.casefold())
         x, y, w, h = (region[key] for key in ('x', 'y', 'width', 'height'))
         if any(type(value) is not int for value in (x, y, w, h)) or min(x, y) < 0 or min(w, h) < 1:
             raise ValueError('Region coordinates and dimensions must be bounded integers.')
@@ -88,19 +88,25 @@ def validate_regions(plan: dict, width: int, height: int) -> None:
 
 
 def inspect_regions(executable: Path, image: Path, inspection: Path, plan_path: Path, output: Path) -> None:
-    base = read_json(inspection)
-    if base['format'] != 'macos-vision-srgb/1' or not base.get('language') or digest(image) != base['pngSha256']:
-        raise ValueError('The image must match the full-frame macOS OCR receipt.')
+    base, original_ocr_sha256 = read_json(inspection)
+    maximum_png_bytes = 24 * 1024 * 1024
     with image.open('rb') as source:
-        header = source.read(24)
+        original = source.read(maximum_png_bytes + 1)
+    if (len(original) > maximum_png_bytes or base['format'] != 'macos-vision-srgb/1' or
+            not base.get('language') or sha256(original).hexdigest() != base['pngSha256']):
+        raise ValueError('The image must match the full-frame macOS OCR receipt.')
+    header = original[:24]
     if header[:16] != b'\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR' or len(header) != 24:
         raise ValueError('Expected a normalized PNG.')
     width, height = struct.unpack('>II', header[16:24])
     if (width, height) != (base['width'], base['height']) or not 1 <= width <= 4096 or not 1 <= height <= 4096:
         raise ValueError('The screenshot dimensions do not match the full-frame receipt.')
-    plan = read_json(plan_path)
+    plan, plan_sha256 = read_json(plan_path)
     validate_regions(plan, width, height)
     output.mkdir(parents=True)
+    snapshot = output / 'full-frame.png'
+    snapshot.write_bytes(original)
+    normalizer_sha256 = digest(executable)
     observations = list(base['text'])
     attachments = []
     scale = plan['scale']
@@ -110,27 +116,29 @@ def inspect_regions(executable: Path, image: Path, inspection: Path, plan_path: 
         crop, expanded, normalized, evidence = (
             output / f'{name}{suffix}' for suffix in ('-crop.png', '-expanded.png', '-srgb.png', '-ocr.json')
         )
-        subprocess.run(['sips', '--cropOffset', str(y), str(x), '-c', str(h), str(w), image, '--out', crop],
+        subprocess.run(['sips', '--cropOffset', str(y), str(x), '-c', str(h), str(w), snapshot, '--out', crop],
                        check=True, stdout=subprocess.DEVNULL, timeout=30)
         subprocess.run(['sips', '-z', str(h * scale), str(w * scale), crop, '--out', expanded],
                        check=True, stdout=subprocess.DEVNULL, timeout=30)
         subprocess.run([executable.resolve(), expanded, normalized, evidence, base['language']], check=True, timeout=60)
-        observed = read_json(evidence)
+        observed, observed_sha256 = read_json(evidence)
         if ((observed['width'], observed['height']) != (w * scale, h * scale) or
                 observed['sourceSha256'] != digest(expanded) or observed['pngSha256'] != digest(normalized)):
             raise ValueError('The focused OCR output does not match its crop.')
         for item in observed['text']:
             retain_text(observations, {**item, 'bounds': project_bounds(item['bounds'], region, width, height)})
         attachments.append({'region': region, 'cropSha256': digest(crop), 'expandedSha256': digest(expanded),
-                            'normalizedSha256': digest(normalized), 'ocrSha256': digest(evidence),
+                            'normalizedSha256': digest(normalized), 'ocrSha256': observed_sha256,
                             'observation': evidence.name})
+    if digest(executable) != normalizer_sha256:
+        raise ValueError('The normalizer changed during focused OCR.')
     evidence = output / 'evidence.json'
     write_json(evidence, {key: base[key] for key in ('sourceSha256', 'pngSha256')} |
                {'state': plan['state'], 'mode': plan['mode'], 'text': observations})
     write_json(output / 'receipt.json', {
         'sourceSha256': base['sourceSha256'], 'normalizedImageSha256': base['pngSha256'],
-        'originalOcrSha256': digest(inspection), 'normalizerSha256': digest(executable),
-        'regions': attachments, 'scale': scale, 'planSha256': digest(plan_path), 'evidenceSha256': digest(evidence),
+        'originalOcrSha256': original_ocr_sha256, 'normalizerSha256': normalizer_sha256,
+        'regions': attachments, 'scale': scale, 'planSha256': plan_sha256, 'evidenceSha256': digest(evidence),
     })
 
 
