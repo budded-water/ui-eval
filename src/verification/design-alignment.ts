@@ -110,13 +110,16 @@ function validFrame(rectangle: Rect): boolean {
     rectangle.y + rectangle.height <= 1 + Number.EPSILON
 }
 
-function contains(frame: Rect, rect: Rect): boolean {
-  return rect.x + rect.width / 2 >= frame.x && rect.x + rect.width / 2 <= frame.x + frame.width &&
-    rect.y + rect.height / 2 >= frame.y && rect.y + rect.height / 2 <= frame.y + frame.height
-}
-
 // Normalized boundaries use decimals and may round differently after addition.
 const roundingTolerance = 1e-12
+
+function contains(frame: Rect, rect: Rect): boolean {
+  const x = rect.x + rect.width / 2
+  const y = rect.y + rect.height / 2
+  // Assign a shared edge to the region that starts there.
+  return x >= frame.x - roundingTolerance && x < frame.x + frame.width - roundingTolerance &&
+    y >= frame.y - roundingTolerance && y < frame.y + frame.height - roundingTolerance
+}
 
 function hasCompleteText(evidence: Evidence, frame: Rect): boolean {
   return evidence.textCoverage?.some((region) =>
@@ -277,7 +280,7 @@ function pixelBounds(png: PNG, rect: Rect) {
   }
 }
 
-function dominant(png: PNG, rect: Rect) {
+function pixelSample(png: PNG, rect: Rect) {
   const { x0, x1, y0, y1 } = pixelBounds(png, rect)
   const left = Math.floor(x0)
   const top = Math.floor(y0)
@@ -288,43 +291,73 @@ function dominant(png: PNG, rect: Rect) {
     Math.max(0, Math.min(pixel + 1, end) - Math.max(pixel, start))
   const columns = Array.from({ length: width }, (_, index) => overlap(left + index, x0, x1))
   const rows = Array.from({ length: height }, (_, index) => overlap(top + index, y0, y1))
-  let sampled = 0
+  return {
+    area: (x1 - x0) * (y1 - y0),
+    forEachOpaque(visit: (pixel: number, area: number) => void) {
+      for (const [row, vertical] of rows.entries()) {
+        for (const [column, horizontal] of columns.entries()) {
+          const pixel = ((top + row) * png.width + left + column) * 4
+          const area = vertical * horizontal
+          if (area > 0 && png.data[pixel + 3] === 255) visit(pixel, area)
+        }
+      }
+    },
+  }
+}
+
+function dominant(png: PNG, rect: Rect) {
+  const sampled = pixelSample(png, rect)
+  if (!sampled) return undefined
   let opaque = 0
   let balance = 0
   let color = 0
   // Weighted cancellation identifies the only possible majority without
   // allocating a histogram for every rendered color.
-  for (const [row, vertical] of rows.entries()) {
-    for (const [column, horizontal] of columns.entries()) {
-      const pixel = ((top + row) * png.width + left + column) * 4
-      const area = vertical * horizontal
-      sampled += area
-      if (png.data[pixel + 3] !== 255 || area === 0) continue
-      opaque += area
-      const value = png.data.readUIntBE(pixel, 3)
-      if (color === value) balance += area
-      else if (balance >= area) balance -= area
-      else {
-        color = value
-        balance = area - balance
-      }
+  sampled.forEachOpaque((pixel, area) => {
+    opaque += area
+    const value = png.data.readUIntBE(pixel, 3)
+    if (color === value) balance += area
+    else if (balance >= area) balance -= area
+    else {
+      color = value
+      balance = area - balance
     }
-  }
+  })
   let count = 0
-  for (const [row, vertical] of rows.entries()) {
-    for (const [column, horizontal] of columns.entries()) {
-      const pixel = ((top + row) * png.width + left + column) * 4
-      if (png.data[pixel + 3] === 255 && png.data.readUIntBE(pixel, 3) === color) {
-        count += vertical * horizontal
-      }
-    }
-  }
-  if (sampled <= 0) return undefined
+  sampled.forEachOpaque((pixel, area) => {
+    if (png.data.readUIntBE(pixel, 3) === color) count += area
+  })
   return {
     rgb: [(color >> 16) & 255, (color >> 8) & 255, color & 255],
-    majorityShare: count > sampled / 2 ? Math.min(1, count / sampled) : undefined,
-    opaqueShare: Math.min(1, opaque / sampled),
+    majorityShare: count > sampled.area / 2 ? Math.min(1, count / sampled.area) : undefined,
   }
+}
+
+function similarSurfaceShare(png: PNG, rect: Rect) {
+  const sample = pixelSample(png, rect)
+  if (!sample) return undefined
+  const channels = [new Float64Array(256), new Float64Array(256), new Float64Array(256)] as const
+  let opaque = 0
+  sample.forEachOpaque((pixel, area) => {
+    opaque += area
+    for (const [offset, weights] of channels.entries()) {
+      const value = png.data[pixel + offset]!
+      weights[value] = weights[value]! + area
+    }
+  })
+  if (opaque / sample.area + roundingTolerance < 0.95) return undefined
+  const medians = channels.map((weights) => {
+    let cumulative = 0
+    return weights.findIndex((weight) => (cumulative += weight) >= opaque / 2)
+  })
+  const noiseTolerance = 3
+  let nearMedian = 0
+  sample.forEachOpaque((pixel, area) => {
+    if (medians.every((median, offset) => Math.abs(png.data[pixel + offset]! - median) <= noiseTolerance)) {
+      nearMedian += area
+    }
+  })
+  return Math.min(1, nearMedian / sample.area)
 }
 
 // Compare the piecewise-constant images over both grids' pixel intervals. The
@@ -454,11 +487,10 @@ function checkOne(
   const candidateRegion = locate(rule.candidateRegion, candidate, spec.candidateFrame)
   if (rule.kind === "texture") {
     if (!candidateRegion) return finding("inconclusive", "The content region is out of bounds or ambiguous.")
-    const sample = dominant(after, candidateRegion)
-    if (!sample || sample.opaqueShare + roundingTolerance < 0.95) return finding("inconclusive", "The content sample is not an opaque rendered surface.")
-    const { majorityShare } = sample
-    return finding(majorityShare !== undefined && majorityShare > rule.maxDominantShare + roundingTolerance ? "failed" : "passed",
-      `Dominant-color share ${majorityShare?.toFixed(4) ?? "at most 0.5000"} / ${rule.maxDominantShare} in the content region.`)
+    const share = similarSurfaceShare(after, candidateRegion)
+    if (share === undefined) return finding("inconclusive", "The content sample is not an opaque rendered surface.")
+    return finding(share > rule.maxDominantShare + roundingTolerance ? "failed" : "passed",
+      `Near-uniform color share ${share} / ${rule.maxDominantShare} in the content region.`)
   }
   const referenceRegion = locate(rule.referenceRegion, reference, spec.referenceFrame)
   if (!referenceRegion || !candidateRegion) return finding("inconclusive", "Both visual regions must be in bounds and unambiguous.")

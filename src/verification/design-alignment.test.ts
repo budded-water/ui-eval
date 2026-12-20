@@ -178,6 +178,39 @@ describe("same-state design alignment", () => {
       .toEqual(["surface", "retired-copy"])
   })
 
+  it("detects a nearly uniform surface without merging distinct fill colors", () => {
+    const image = new PNG({ width: 24, height: 24 })
+    for (let pixel = 0; pixel < 24 * 24; pixel++) {
+      const gray = 245 + pixel % 2
+      image.data.set([gray, gray, gray, 255], pixel * 4)
+    }
+    const dithered = PNG.sync.write(image)
+    const box = { x: 0, y: 0, width: 1, height: 1 }
+    const spec = { ...contract, required: ["style", "asset"], checks: [{
+      id: "surface", kind: "texture", basis: "A visually blank surface must fail even if lightly dithered",
+      candidateRegion: box, maxDominantShare: 0.9,
+    }, {
+      id: "fill", kind: "fill", basis: "Use exact sRGB matching when comparing a button fill",
+      referenceRegion: box, candidateRegion: box, minDominantShare: 0.9, maxChannelDelta: 0,
+    }] }
+    const evidence = { ...candidate, pngSha256: sha256(dithered) }
+    const verdict = assessDesignAlignment(spec, { ...reference, pngSha256: evidence.pngSha256 }, evidence,
+      dithered, dithered, sourceCandidate)
+    expect(verdict.checks.map((check) => check.status)).toEqual(["failed", "inconclusive"])
+  })
+
+  it("does not reuse one label across adjacent comparison regions", () => {
+    const left = { x: 0, y: 0, width: 0.5, height: 1 }
+    const right = { ...left, x: 0.5 }
+    const spec = { ...contract, required: ["copy"], checks: [left, right].map((region, side) => ({
+      id: `side-${side}`, kind: "text", basis: "Two separate controls must have their own label", label: "Continue", region,
+    })) }
+    const nearBoundary = { ...candidate, textCoverage: [screen], text: [{ value: "Continue", confidence: 1,
+      bounds: { x: 0.45, y: 0.2, width: 0.1, height: 0.1 } }] }
+    const verdict = assessDesignAlignment(spec, reference, nearBoundary, base, candidateImage, sourceCandidate)
+    expect(verdict.checks.map((check) => check.status)).toEqual(["failed", "passed"])
+  })
+
   it("samples relative to a visible caption without ignoring bounds", () => {
     const anchored = {
       ...contract, checks: [...contract.checks.filter(({ id }) => id !== "action-fill"), {

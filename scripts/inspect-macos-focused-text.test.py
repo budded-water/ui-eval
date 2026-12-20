@@ -1,0 +1,38 @@
+import runpy
+from pathlib import Path
+import unittest
+
+
+tool = runpy.run_path(Path(__file__).with_name('inspect-macos-focused-text.py'))
+
+
+class FocusedTextTests(unittest.TestCase):
+    def test_upgrades_only_the_same_visible_label(self):
+        box = {'x': .2, 'y': .3, 'width': .15, 'height': .06}
+        observations = [{'value': 'Wrong label', 'confidence': .95, 'bounds': box},
+                        {'value': 'Field label', 'confidence': .5, 'bounds': box}]
+        tool['retain_text'](observations, {'value': 'Field label', 'confidence': .99, 'bounds': box})
+        self.assertEqual([(item['value'], item['confidence']) for item in observations],
+                         [('Wrong label', .95), ('Field label', .99)])
+
+    def test_keeps_the_same_label_in_distinct_regions(self):
+        first = {'x': .1, 'y': .3, 'width': .1, 'height': .06}
+        second = {**first, 'x': .8}
+        observations = [{'value': 'Continue', 'confidence': .9, 'bounds': first}]
+        tool['retain_text'](observations, {'value': 'Continue', 'confidence': .99, 'bounds': second})
+        self.assertEqual(len(observations), 2)
+
+    def test_properties_stay_in_the_original_screenshot_coordinate_space(self):
+        local = {'x': .25, 'y': .5, 'width': .5, 'height': .5}
+        crop = {'x': 100, 'y': 100, 'width': 200, 'height': 100}
+        self.assertEqual(tool['project_bounds'](local, crop, 500, 1000),
+                         {'x': .3, 'y': .15, 'width': .2, 'height': .05})
+
+    def test_rejects_a_crop_that_does_not_fit(self):
+        plan = {'scale': 2, 'regions': [{'id': 'caption', 'x': 0, 'y': 10, 'width': 11, 'height': 3}]}
+        with self.assertRaisesRegex(ValueError, 'region must fit'):
+            tool['validate_regions'](plan, 10, 14)
+
+
+if __name__ == '__main__':
+    unittest.main()

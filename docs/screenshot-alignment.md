@@ -8,7 +8,10 @@ to a release verdict.
 ## Define the comparison
 
 Identify the user-visible state first. Record the host, viewport family, theme,
-locale and the stable fixture facts that distinguish this state. A screenshot
+locale and the stable fixture facts that distinguish this state. Record whether a control
+is idle, hovered, pressed or focused. For an idle mobile reference captured
+in a browser, move the pointer away from the panel and wait for finite
+transitions before reading computed styles or saving pixels. A screenshot
 of the empty form and one with an uploaded document need separate comparisons.
 Use recognized state evidence from the owning UI run to attach a capture to its
 assigned case. The assessor checks agreement of the declared state and mode.
@@ -54,6 +57,25 @@ establish a text check by itself.
 On a Mac with the Swift command-line tools, verify the normalization round
 trip with `UI_EVAL_VERIFY_MACOS_VISUAL=1 bun run test src/verification/design-alignment.test.ts`.
 
+Use the optional `scripts/inspect-macos-focused-text.py` when a small label
+falls below full-frame OCR confidence. Declare a workflow state, mode, scale
+from one to four, and known regions in original screenshot pixels. Run the
+same crop plan for prior and current candidates. The original text stays in
+evidence. A more confident overlapping observation of the same string can
+replace its weaker duplicate. The tool records the image and crop digests.
+It adds observations without claiming complete text coverage.
+
+    python3 scripts/inspect-macos-focused-text.py /tmp/inspect-macos-visual \
+      normalized.png inspection.json crop-plan.json new-focused-output
+
+A crop plan has this shape. Its coordinates must fit the declared viewport.
+
+    {"state":"entry","mode":"portrait","scale":3,
+     "regions":[{"id":"field-label","x":100,"y":200,"width":160,"height":30}]}
+
+Use the generated `evidence.json` with the original `normalized.png` in
+`design:assess`. Store the generated `receipt.json` beside the result.
+
 The consumer binds measurements to the declared case and extracts interaction
 status from the run that owns the candidate screenshot. A consumer should
 check the run's plan, source, screenshot identity and cleanup before using its
@@ -82,7 +104,7 @@ The contract format is `design-alignment/1`. It declares `screen`, `state`,
 | `layout` | The normalized bounds of one clearly recognized text anchor in each declared content frame. A second possible match leaves the result pending. |
 | `fill` | The dominant opaque sRGB color in two regions. A region may follow a visible text anchor so a moved control does not redirect its color sample to the background. |
 | `region` | The aspect ratio and changed-pixel ratio of an icon or other explicitly declared region. The default counts visible color differences, including anti-aliased pixels. Changes in opacity count independently. A declared `colorTolerance` can ignore smaller color deltas independently of the allowed changed-pixel fraction. Fractional crops use their declared origins and weight changed pixels by covered area. Very large patches remain pending. |
-| `texture` | Whether a region has collapsed to a nearly uniform opaque color. Useful for detecting a blank content surface. It cannot prove a live map provider rendered correctly. |
+| `texture` | The share of an opaque surface within three sRGB levels per channel of the region's median color. Useful for detecting a blank or lightly dithered surface. It cannot prove a live map provider rendered correctly. |
 | `interaction` | The observed result of an identified action from the consumer's candidate-bound execution receipt. |
 
 Both evidence inputs provide `state`, `mode`, `sourceSha256` and
