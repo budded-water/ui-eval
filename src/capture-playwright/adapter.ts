@@ -44,7 +44,7 @@ import {
   BinaryEvidenceValidationError,
   inspectPngHeader,
   readBoundedEvidenceFile,
-} from "./binary-evidence"
+} from "../runtime/binary-evidence"
 import {
   CaptureOperationError,
   classifyMainDocumentResponse,
@@ -2003,7 +2003,7 @@ function preflightFailure(
   error: unknown,
   code = "invalid-capture-plan",
 ): ExecutionError {
-  if (error instanceof CaptureOperationError) {
+  if (error instanceof CaptureOperationError || error instanceof BinaryEvidenceValidationError) {
     return {
       origin: error.classification.origin,
       phase: "prepare",

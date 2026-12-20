@@ -6,7 +6,7 @@ import {
 } from "../contracts/canonical-json"
 import type { WebResolvedScenarioPlan } from "../contracts/model"
 import { captureWebScenario, closePlaywrightResources } from "./adapter"
-import { BINARY_EVIDENCE_LIMITS } from "./binary-evidence"
+import { BINARY_EVIDENCE_LIMITS } from "../runtime/binary-evidence"
 
 const digest = canonicalDigest({ adapter: "unit" }) as `sha256:${string}`
 

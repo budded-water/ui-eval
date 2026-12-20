@@ -5,7 +5,7 @@ import {
   BinaryEvidenceValidationError,
   inspectPngHeader,
   type PngEvidenceKind,
-} from "../capture-playwright/binary-evidence"
+} from "../runtime/binary-evidence"
 
 export type VisualComparison =
   | {

@@ -5,7 +5,7 @@ import { Type, type Static } from "@sinclair/typebox"
 import pixelmatch from "pixelmatch"
 import { PNG } from "pngjs"
 
-import { inspectPngHeader } from "../capture-playwright/binary-evidence"
+import { inspectPngHeader } from "../runtime/binary-evidence"
 import { isSchema } from "../contracts/validation"
 
 const identifier = Type.String({ minLength: 1, maxLength: 160 })
@@ -243,6 +243,12 @@ function image(bytes: Uint8Array, side: "reference" | "candidate"): PNG | ImageI
         const valid = (colorType === 0 && size === 2) || (colorType === 2 && size === 6) ||
           (colorType === 3 && paletteSize !== undefined && size > 0 && size <= paletteSize)
         if (!valid || transparency || imageData.length) return undefined
+        if (colorType === 0 || colorType === 2) {
+          const maximumSample = 2 ** depth - 1
+          for (let sample = 0; sample < size; sample += 2) {
+            if (buffer.readUInt16BE(start + 8 + sample) > maximumSample) return undefined
+          }
+        }
         transparency = true
       }
       if (["iCCP", "cICP", "mDCV", "cLLI", "sRGB", "cHRM", "gAMA"].includes(tag)) colorChunks.add(tag)

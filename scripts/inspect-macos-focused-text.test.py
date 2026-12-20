@@ -35,7 +35,7 @@ class FocusedTextTests(unittest.TestCase):
         second = {**clipped, 'bounds': {**fragment, 'y': .6}}
         for crops in ((clipped, whole, second), (whole, second, clipped)):
             with self.subTest(crops=crops):
-                self.assertCountEqual(tool['reconcile_text']([], list(crops)), [whole, second])
+                self.assertCountEqual(tool['reconcile_text']([], list(crops)), [{**whole, 'confidence': .64}, {**second, 'confidence': .64}])
 
     def test_shifted_crops_keep_the_same_possible_anchors_in_either_order(self):
         def entry(x, confidence):
@@ -43,7 +43,7 @@ class FocusedTextTests(unittest.TestCase):
                     'bounds': {'x': x, 'y': .3, 'width': .1, 'height': .05}}
 
         original, middle, right = entry(.1, .8), entry(.135, .9), entry(.17, .95)
-        expected = [entry(.1, .9), right]
+        expected = [entry(.1, .9), entry(.17, .64)]
         for crops in ([middle, right], [right, middle]):
             with self.subTest(crops=crops):
                 self.assertEqual(tool['reconcile_text']([original], crops), expected)
@@ -52,7 +52,16 @@ class FocusedTextTests(unittest.TestCase):
         first = {'x': .2, 'y': .3, 'width': .1, 'height': .05}
         original = [{'value': 'Cancel', 'confidence': .95, 'bounds': first}]
         broad = {'value': 'Cancel Continue', 'confidence': .9, 'bounds': {**first, 'width': .3}}
-        self.assertCountEqual(tool['reconcile_text'](original, [broad]), [*original, broad])
+        self.assertCountEqual(tool['reconcile_text'](original, [broad]), [*original, {**broad, 'confidence': .64}])
+
+    def test_crop_only_text_cannot_confirm_a_complete_label(self):
+        bounds = {'x': .4, 'y': .3, 'width': .2, 'height': .06}
+        crop = {'value': 'Continue', 'confidence': .99, 'bounds': bounds}
+        observation, = tool['reconcile_text']([], [crop])
+        self.assertEqual(observation['value'], 'Continue')
+        self.assertLess(observation['confidence'], .65)
+        whole = {**crop, 'confidence': .4}
+        self.assertEqual(tool['reconcile_text']([whole], [crop]), [crop])
 
     def test_keeps_the_same_label_in_distinct_regions(self):
         first = {'x': .1, 'y': .3, 'width': .1, 'height': .06}

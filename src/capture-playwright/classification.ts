@@ -1,4 +1,5 @@
 import type { ExecutionError } from "../contracts/model"
+import { BinaryEvidenceValidationError } from "../runtime/binary-evidence"
 
 export type StepFailureOrigin = "product" | "runner" | "driver" | "fixture"
 
@@ -31,7 +32,7 @@ export function classifyStepFailure(
   error: unknown,
   operation: "navigation" | "locator" | "assertion" | "stabilization" | "driver",
 ): ClassifiedStepFailure {
-  if (error instanceof CaptureOperationError) return error.classification
+  if (error instanceof CaptureOperationError || error instanceof BinaryEvidenceValidationError) return error.classification
 
   const name = errorName(error)
   const message = errorMessage(error)

@@ -4,7 +4,7 @@ import { lstat, open, readdir } from "node:fs/promises"
 import { resolve } from "node:path"
 import { PNG } from "pngjs"
 import { canonicalDigest } from "../contracts/canonical-json"
-import { inspectPngHeader } from "../capture-playwright/binary-evidence"
+import { inspectPngHeader } from "../runtime/binary-evidence"
 import { containedPath, loadWechatProject, type WechatPilotProject } from "./config"
 
 export async function boundedFile(path: string, maximum = 32 * 1024 * 1024): Promise<Buffer> {

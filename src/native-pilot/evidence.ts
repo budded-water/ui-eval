@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path"
 import { PNG } from "pngjs"
 import { createHash } from "node:crypto"
 import { canonicalDigest } from "../contracts/canonical-json"
-import { inspectPngHeader } from "../capture-playwright/binary-evidence"
+import { inspectPngHeader } from "../runtime/binary-evidence"
 import type { NativePilotProject, NativePilotScenario } from "./config"
 import type { NativePilotResult } from "./report"
 

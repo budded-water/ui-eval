@@ -68,7 +68,10 @@ def reconcile_text(original: list, focused: list) -> list:
         label = text_key(item['value'])
         if label and not any(label != whole and label in whole and overlaps(item['bounds'], bounds)
                              for whole, bounds in readings):
-            retain_text(resolved, item)
+            corroborated = any(label == text_key(line['value']) and overlaps(line['bounds'], item['bounds'])
+                               for line in original)
+            observed = item if corroborated else {**item, 'confidence': min(item['confidence'], 0.64)}
+            retain_text(resolved, observed)
     return resolved
 
 

@@ -483,6 +483,19 @@ describe("same-state design alignment", () => {
     expect(assess(invalid)).toMatchObject({ status: "inconclusive", checks: [] })
   })
 
+  it("rejects an out-of-range transparency sample in an 8-bit PNG", () => {
+    const opaque = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==", "base64")
+    const malformed = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAAnRSTlMBAG+I/HkAAAAKSURBVHicY2AAAAACAAFIr6RxAAAAAElFTkSuQmCC", "base64")
+    const spec = { ...contract, required: ["asset"], checks: [{
+      id: "opacity", kind: "region", basis: "The one-pixel surface matches",
+      referenceRegion: screen, candidateRegion: screen, maxChangedRatio: 0, maxAspectDelta: 0,
+    }] }
+    const assess = (bytes: Buffer) => assessDesignAlignment(spec, { ...reference, pngSha256: sha256(opaque) },
+      { ...candidate, pngSha256: sha256(bytes) }, opaque, bytes, sourceCandidate)
+    expect(assess(opaque).status).toBe("passed")
+    expect(assess(malformed)).toMatchObject({ status: "inconclusive", checks: [] })
+  })
+
   it("does not let an empty text observation satisfy a blank label", () => {
     const spec = { ...contract, required: ["copy"], checks: [{
       id: "empty-label", kind: "text", basis: "A genuine label must contain visible characters",

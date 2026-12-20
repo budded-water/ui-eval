@@ -25,7 +25,7 @@ import {
   PLAYWRIGHT_CAPTURE_CAPABILITIES,
   type CaptureWebScenarioContext,
 } from "../capture-playwright/adapter"
-import { BINARY_EVIDENCE_LIMITS } from "../capture-playwright/binary-evidence"
+import { BINARY_EVIDENCE_LIMITS } from "../runtime/binary-evidence"
 import { canonicalDigest } from "../contracts/canonical-json"
 import { initUiEvalProject } from "../cli/init"
 import {
