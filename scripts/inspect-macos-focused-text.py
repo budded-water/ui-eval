@@ -49,19 +49,23 @@ def retain_text(observations: list, projected: dict) -> None:
     label = text_key(projected['value'])
     if not label:
         return
-    overlapping = [(index, original, text_key(original['value']))
-                   for index, original in enumerate(observations)
-                   if overlaps(original['bounds'], projected['bounds'])]
-    # A tighter crop can confidently read a fragment of a longer caption.
-    if any(label != whole and label in whole and original['confidence'] >= 0.65
-           for _, original, whole in overlapping):
-        return
-    for index, original, whole in overlapping:
-        if whole == label:
+    for index, original in enumerate(observations):
+        if text_key(original['value']) == label and overlaps(original['bounds'], projected['bounds']):
             if projected['confidence'] > original['confidence']:
                 observations[index] = projected
             return
     observations.append(projected)
+
+
+def without_fragments(observations: list) -> list:
+    trusted = [(text_key(item['value']), item['bounds']) for item in observations if item['confidence'] >= 0.65]
+    resolved = []
+    for item in observations:
+        label = text_key(item['value'])
+        if label and not any(label != whole and label in whole and overlaps(item['bounds'], bounds)
+                             for whole, bounds in trusted):
+            resolved.append(item)
+    return resolved
 
 
 def project_bounds(rect: dict, crop: dict, width: int, height: int) -> dict:
@@ -141,7 +145,7 @@ def inspect_regions(executable: Path, image: Path, inspection: Path, plan_path: 
         raise ValueError('The normalizer changed during focused OCR.')
     evidence = output / 'evidence.json'
     write_json(evidence, {key: base[key] for key in ('sourceSha256', 'pngSha256')} |
-               {'state': plan['state'], 'mode': plan['mode'], 'text': observations})
+               {'state': plan['state'], 'mode': plan['mode'], 'text': without_fragments(observations)})
     write_json(output / 'receipt.json', {
         'sourceSha256': base['sourceSha256'], 'normalizedImageSha256': base['pngSha256'],
         'originalOcrSha256': original_ocr_sha256, 'normalizerSha256': normalizer_sha256,

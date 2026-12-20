@@ -23,7 +23,20 @@ class FocusedTextTests(unittest.TestCase):
             {'value': 'Continue', 'confidence': .5, 'bounds': fragment},
         ]
         tool['retain_text'](observations, {'value': 'Continue', 'confidence': .99, 'bounds': fragment})
-        self.assertEqual([item['confidence'] for item in observations], [.95, .5])
+        self.assertEqual([item['value'] for item in tool['without_fragments'](observations)], ['Do Not Continue'])
+
+    def test_fragment_reconciliation_is_independent_of_crop_order(self):
+        line = {'x': .2, 'y': .3, 'width': .5, 'height': .06}
+        fragment = {'x': .48, 'y': .3, 'width': .22, 'height': .06}
+        whole = {'value': 'Do Not Continue', 'confidence': .95, 'bounds': line}
+        clipped = {'value': 'Continue', 'confidence': .99, 'bounds': fragment}
+        second = {**clipped, 'bounds': {**fragment, 'y': .6}}
+        for crops in ((clipped, whole, second), (whole, second, clipped)):
+            with self.subTest(crops=crops):
+                observations = []
+                for crop in crops:
+                    tool['retain_text'](observations, crop)
+                self.assertCountEqual(tool['without_fragments'](observations), [whole, second])
 
     def test_keeps_the_same_label_in_distinct_regions(self):
         first = {'x': .1, 'y': .3, 'width': .1, 'height': .06}
