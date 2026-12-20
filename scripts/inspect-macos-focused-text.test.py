@@ -48,6 +48,14 @@ class FocusedTextTests(unittest.TestCase):
             with self.subTest(crops=crops):
                 self.assertEqual(tool['reconcile_text']([original], crops), expected)
 
+    def test_crop_overlapping_two_original_labels_cannot_confirm_either(self):
+        left = {'value': 'Label', 'confidence': .4,
+                'bounds': {'x': .1, 'y': .3, 'width': .08, 'height': .06}}
+        right = {**left, 'confidence': .5, 'bounds': {**left['bounds'], 'x': .18, 'width': .065}}
+        crop = {**left, 'confidence': .99, 'bounds': {**left['bounds'], 'x': .12, 'width': .125}}
+        for original in ([left, right], [right, left]):
+            self.assertEqual(tool['reconcile_text'](original, [crop]), original)
+
     def test_broad_crop_cannot_erase_original_text(self):
         first = {'x': .2, 'y': .3, 'width': .1, 'height': .05}
         original = [{'value': 'Cancel', 'confidence': .95, 'bounds': first}]

@@ -69,8 +69,8 @@ Use the optional `scripts/inspect-macos-focused-text.py` when a small label
 falls below full-frame OCR confidence. Declare a workflow state, mode, scale
 from one to four, and known regions in original screenshot pixels. Run the
 same crop plan for prior and current candidates. The original text stays in
-evidence. A more confident overlapping observation of the same string can
-upgrade recognition confidence while retaining the original bounds. Additional
+evidence. A crop that matches exactly one full-frame observation can
+upgrade that observation's confidence while retaining the original bounds. Additional
 crop observations are reconciled in a stable order. An overlapping fragment
 of a possible longer line cannot upgrade the copy evidence. Crop-only text
 stays below the confidence required for exact-copy or anchor checks. The tool
