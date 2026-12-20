@@ -33,6 +33,10 @@ The source repository is public, but the project has no package release or confi
 - Local Web geometry constraints can target a stable UI ID at one named
   checkpoint. Absent, hidden, ambiguous, or unplanned observations cannot
   satisfy the targeted comparison.
+- The local `design:assess` command evaluates declared screenshot alignment
+  criteria for comparable states. It records individual copy, layout, color,
+  region and interaction decisions. An optional macOS adapter produces sRGB
+  image and text observations without sending screenshots to a service.
 
 - `check-screenshots` compares the expected screenshot checkpoint IDs with a
   selected WeChat or iOS Simulator pilot scenario before runtime preparation.

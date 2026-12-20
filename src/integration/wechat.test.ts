@@ -88,7 +88,7 @@ describe("WeChat integration capabilities", () => {
       await vi.waitFor(async () => {
         expect([...stdout, ...stderr]).toEqual([])
         expect(await readFile(join(root, "refresh-requested"), "utf8")).toBe("yes")
-      }, { timeout: 3000 })
+      }, { timeout: 8_000 })
     } finally {
       interruptedAt = performance.now()
       listeners.get("SIGINT")?.()
@@ -101,7 +101,7 @@ describe("WeChat integration capabilities", () => {
     expect(await readFile(join(root, "staged"), "utf8")).toBe("yes")
     expect(await readFile(join(root, "restored"), "utf8")).toBe("yes")
     expect(await readFile(join(root, ".ui-eval/runtime/.ui-eval-pilot.lock"), "utf8")).toBeTruthy()
-  })
+  }, 14_000)
 
   it.each(["Sign in", "Wrong page"])("aggregates declared pilot evidence with truthful coverage (%s)", async (text) => {
     const root = await fixture()

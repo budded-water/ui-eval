@@ -1,0 +1,818 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "type": "object",
+  "required": [
+    "format",
+    "screen",
+    "state",
+    "mode",
+    "referenceSha256",
+    "referenceFrame",
+    "candidateFrame",
+    "required",
+    "checks"
+  ],
+  "properties": {
+    "format": {
+      "const": "design-alignment/1",
+      "type": "string"
+    },
+    "screen": {
+      "minLength": 1,
+      "maxLength": 160,
+      "type": "string"
+    },
+    "state": {
+      "minLength": 1,
+      "maxLength": 160,
+      "type": "string"
+    },
+    "mode": {
+      "minLength": 1,
+      "maxLength": 160,
+      "type": "string"
+    },
+    "referenceSha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "referenceFrame": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "x": {
+          "minimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "y": {
+          "minimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "width": {
+          "minimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "height": {
+          "minimum": 0,
+          "maximum": 1,
+          "type": "number"
+        }
+      }
+    },
+    "candidateFrame": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "x": {
+          "minimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "y": {
+          "minimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "width": {
+          "minimum": 0,
+          "maximum": 1,
+          "type": "number"
+        },
+        "height": {
+          "minimum": 0,
+          "maximum": 1,
+          "type": "number"
+        }
+      }
+    },
+    "required": {
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "const": "copy",
+            "type": "string"
+          },
+          {
+            "const": "layout",
+            "type": "string"
+          },
+          {
+            "const": "style",
+            "type": "string"
+          },
+          {
+            "const": "asset",
+            "type": "string"
+          },
+          {
+            "const": "interaction",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "checks": {
+      "minItems": 1,
+      "maxItems": 100,
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "basis",
+              "kind",
+              "label"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "maxLength": 160,
+                "type": "string"
+              },
+              "basis": {
+                "minLength": 1,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "kind": {
+                "const": "text",
+                "type": "string"
+              },
+              "label": {
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "region": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "properties": {
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  },
+                  "width": {
+                    "minimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  },
+                  "height": {
+                    "minimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  }
+                }
+              },
+              "absentWhenVisible": {
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "unexpectedLabels": {
+                "minItems": 1,
+                "maxItems": 12,
+                "type": "array",
+                "items": {
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "\\S",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "basis",
+              "kind",
+              "referenceLabel",
+              "candidateLabel",
+              "maxDelta"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "maxLength": 160,
+                "type": "string"
+              },
+              "basis": {
+                "minLength": 1,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "kind": {
+                "const": "layout",
+                "type": "string"
+              },
+              "referenceLabel": {
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "candidateLabel": {
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              "maxDelta": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "properties": {
+                  "x": {
+                    "minimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  },
+                  "y": {
+                    "minimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  },
+                  "width": {
+                    "minimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  },
+                  "height": {
+                    "minimum": 0,
+                    "maximum": 1,
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "basis",
+              "kind",
+              "referenceRegion",
+              "candidateRegion",
+              "maxChannelDelta",
+              "minDominantShare"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "maxLength": 160,
+                "type": "string"
+              },
+              "basis": {
+                "minLength": 1,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "kind": {
+                "const": "fill",
+                "type": "string"
+              },
+              "referenceRegion": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "x": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "y": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "dx",
+                      "dy",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "label": {
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "dx": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "dy": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  }
+                ]
+              },
+              "candidateRegion": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "x": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "y": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "dx",
+                      "dy",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "label": {
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "dx": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "dy": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  }
+                ]
+              },
+              "maxChannelDelta": {
+                "minimum": 0,
+                "maximum": 255,
+                "type": "integer"
+              },
+              "minDominantShare": {
+                "exclusiveMinimum": 0.5,
+                "maximum": 1,
+                "type": "number"
+              }
+            }
+          },
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "basis",
+              "kind",
+              "referenceRegion",
+              "candidateRegion",
+              "maxChangedRatio",
+              "maxAspectDelta"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "maxLength": 160,
+                "type": "string"
+              },
+              "basis": {
+                "minLength": 1,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "kind": {
+                "const": "region",
+                "type": "string"
+              },
+              "referenceRegion": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "x": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "y": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "dx",
+                      "dy",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "label": {
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "dx": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "dy": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  }
+                ]
+              },
+              "candidateRegion": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "x": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "y": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "dx",
+                      "dy",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "label": {
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "dx": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "dy": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  }
+                ]
+              },
+              "maxChangedRatio": {
+                "minimum": 0,
+                "maximum": 1,
+                "type": "number"
+              },
+              "maxAspectDelta": {
+                "minimum": 0,
+                "maximum": 0.25,
+                "type": "number"
+              },
+              "colorTolerance": {
+                "minimum": 0,
+                "maximum": 1,
+                "type": "number"
+              }
+            }
+          },
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "basis",
+              "kind",
+              "candidateRegion",
+              "maxDominantShare"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "maxLength": 160,
+                "type": "string"
+              },
+              "basis": {
+                "minLength": 1,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "kind": {
+                "const": "texture",
+                "type": "string"
+              },
+              "candidateRegion": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "x",
+                      "y",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "x": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "y": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "label",
+                      "dx",
+                      "dy",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "label": {
+                        "minLength": 1,
+                        "maxLength": 256,
+                        "pattern": "\\S",
+                        "type": "string"
+                      },
+                      "dx": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "dy": {
+                        "minimum": -1,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "width": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      },
+                      "height": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  }
+                ]
+              },
+              "maxDominantShare": {
+                "minimum": 0.5,
+                "exclusiveMaximum": 1,
+                "type": "number"
+              }
+            }
+          },
+          {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "id",
+              "basis",
+              "kind",
+              "action"
+            ],
+            "properties": {
+              "id": {
+                "minLength": 1,
+                "maxLength": 160,
+                "type": "string"
+              },
+              "basis": {
+                "minLength": 1,
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "kind": {
+                "const": "interaction",
+                "type": "string"
+              },
+              "action": {
+                "minLength": 1,
+                "maxLength": 160,
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

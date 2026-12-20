@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { PNG } from "pngjs"
 
-import { BINARY_EVIDENCE_LIMITS } from "../capture-playwright/binary-evidence"
+import { BINARY_EVIDENCE_LIMITS } from "../runtime/binary-evidence"
 import { comparePngBuffers } from "./visual"
 
 function png(width: number, height: number, pixels: Array<[number, number, number, number]>) {

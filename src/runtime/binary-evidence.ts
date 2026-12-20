@@ -1,7 +1,6 @@
 import { open } from "node:fs/promises"
 
 import type { RenderSpace } from "../contracts/model"
-import { CaptureOperationError } from "./classification"
 
 const MEBIBYTE = 1024 * 1024
 
@@ -25,14 +24,13 @@ export const BINARY_EVIDENCE_LIMITS = Object.freeze({
 export type PngEvidenceKind = "screenshot" | "reference-png"
 export type BoundedFileKind = PngEvidenceKind | "trace"
 
-export class BinaryEvidenceValidationError extends CaptureOperationError {
+export class BinaryEvidenceValidationError extends Error {
+  readonly classification: { origin: "runner"; code: string; retryable: false }
+
   constructor(message: string, code: string, options?: ErrorOptions) {
-    super(
-      message,
-      { origin: "runner", code, retryable: false },
-      options,
-    )
+    super(message, options)
     this.name = "BinaryEvidenceValidationError"
+    this.classification = { origin: "runner", code, retryable: false }
   }
 }
 

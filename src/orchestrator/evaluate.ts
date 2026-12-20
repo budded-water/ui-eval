@@ -14,7 +14,7 @@ import {
   BinaryEvidenceValidationError,
   inspectPngHeader,
   readBoundedEvidenceFile,
-} from "../capture-playwright/binary-evidence"
+} from "../runtime/binary-evidence"
 import { sanitizeAssertionMetric } from "../capture-playwright/evidence"
 import {
   canonicalDigest,
