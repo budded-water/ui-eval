@@ -199,6 +199,19 @@ describe("same-state design alignment", () => {
     expect(verdict.checks.map((check) => check.status)).toEqual(["failed", "inconclusive"])
   })
 
+  it("does not count a small translucent portion as color variation", () => {
+    const image = new PNG({ width: 25, height: 25 })
+    image.data.fill(255)
+    for (let row = 0; row < 25; row++) image.data[row * 25 * 4 + 3] = 254
+    const bytes = PNG.sync.write(image)
+    const spec = { ...contract, required: ["asset"], checks: [{
+      id: "blank", kind: "texture", basis: "An almost fully opaque white surface is still blank",
+      candidateRegion: screen, maxDominantShare: 0.98,
+    }] }
+    expect(assessDesignAlignment(spec, reference, { ...candidate, pngSha256: sha256(bytes) },
+      base, bytes, sourceCandidate).status).toBe("failed")
+  })
+
   it("does not reuse one label across adjacent comparison regions", () => {
     const left = { x: 0, y: 0, width: 0.5, height: 1 }
     const right = { ...left, x: 0.5 }
@@ -209,6 +222,20 @@ describe("same-state design alignment", () => {
       bounds: { x: 0.45, y: 0.2, width: 0.1, height: 0.1 } }] }
     const verdict = assessDesignAlignment(spec, reference, nearBoundary, base, candidateImage, sourceCandidate)
     expect(verdict.checks.map((check) => check.status)).toEqual(["failed", "passed"])
+  })
+
+  it("assigns expected and alternative copies to the same side of a boundary", () => {
+    const region = { x: 0, y: 0, width: 0.5, height: 1 }
+    const spec = { ...contract, required: ["copy"], checks: [{
+      id: "cancel", kind: "text", basis: "The left button must say Cancel", label: "Cancel",
+      unexpectedLabels: ["Continue"], region,
+    }] }
+    const observed = { ...candidate, textCoverage: [screen], text: [
+      { value: "Cancel", confidence: 1, bounds: { x: 0.25, y: 0.2, width: 0.1, height: 0.1 } },
+      { value: "Continue", confidence: 1, bounds: { x: 0.48, y: 0.2, width: 0.20, height: 0.1 } },
+    ] }
+    const verdict = assessDesignAlignment(spec, reference, observed, base, candidateImage, sourceCandidate)
+    expect(verdict.status).toBe("passed")
   })
 
   it("samples relative to a visible caption without ignoring bounds", () => {

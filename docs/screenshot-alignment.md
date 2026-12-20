@@ -57,6 +57,14 @@ establish a text check by itself.
 On a Mac with the Swift command-line tools, verify the normalization round
 trip with `UI_EVAL_VERIFY_MACOS_VISUAL=1 bun run test src/verification/design-alignment.test.ts`.
 
+Either normalizer mode produces a measurement receipt. Keep it alongside the
+comparison, and project only the evidence schema fields when preparing an
+input for `design:assess`. Choose the actual state and rendering mode of the
+captured fixture.
+
+    jq --arg state entry --arg mode portrait \
+      '{state:$state,mode:$mode,sourceSha256,pngSha256,text}' inspection.json > evidence.json
+
 Use the optional `scripts/inspect-macos-focused-text.py` when a small label
 falls below full-frame OCR confidence. Declare a workflow state, mode, scale
 from one to four, and known regions in original screenshot pixels. Run the

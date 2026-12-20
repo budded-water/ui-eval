@@ -308,13 +308,11 @@ function pixelSample(png: PNG, rect: Rect) {
 function dominant(png: PNG, rect: Rect) {
   const sampled = pixelSample(png, rect)
   if (!sampled) return undefined
-  let opaque = 0
   let balance = 0
   let color = 0
   // Weighted cancellation identifies the only possible majority without
   // allocating a histogram for every rendered color.
   sampled.forEachOpaque((pixel, area) => {
-    opaque += area
     const value = png.data.readUIntBE(pixel, 3)
     if (color === value) balance += area
     else if (balance >= area) balance -= area
@@ -357,7 +355,7 @@ function similarSurfaceShare(png: PNG, rect: Rect) {
       nearMedian += area
     }
   })
-  return Math.min(1, nearMedian / sample.area)
+  return Math.min(1, nearMedian / opaque)
 }
 
 // Compare the piecewise-constant images over both grids' pixel intervals. The
@@ -442,9 +440,8 @@ function checkOne(
     const complete = hasCompleteText(candidate, frame)
     const forbidden = new Set((rule.unexpectedLabels ?? []).map(textKey))
     if (rule.absentWhenVisible) forbidden.add(textKey(rule.label))
-    const forbiddenMatches = candidate.text?.filter((line) =>
-      forbidden.has(textKey(line.value)) && overlaps(frame, line.bounds)
-    )
+    const forbiddenMatches = candidate.text?.filter((line) => forbidden.has(textKey(line.value)) &&
+      (rule.absentWhenVisible ? overlaps(frame, line.bounds) : contains(frame, line.bounds)))
     const unexpected = forbiddenMatches?.find((line) => line.confidence >= 0.65)
     if (unexpected) return finding("failed", `Unexpected visible text was found: ${unexpected.value}`)
     if (forbiddenMatches?.length) {
