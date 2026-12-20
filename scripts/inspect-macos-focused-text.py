@@ -57,14 +57,15 @@ def retain_text(observations: list, projected: dict) -> None:
     observations.append(projected)
 
 
-def without_fragments(observations: list) -> list:
-    trusted = [(text_key(item['value']), item['bounds']) for item in observations if item['confidence'] >= 0.65]
-    resolved = []
-    for item in observations:
+def reconcile_text(original: list, focused: list) -> list:
+    trusted = [(text_key(item['value']), item['bounds']) for item in original + focused
+               if item['confidence'] >= 0.65]
+    resolved = list(original)
+    for item in focused:
         label = text_key(item['value'])
         if label and not any(label != whole and label in whole and overlaps(item['bounds'], bounds)
                              for whole, bounds in trusted):
-            resolved.append(item)
+            retain_text(resolved, item)
     return resolved
 
 
@@ -118,7 +119,7 @@ def inspect_regions(executable: Path, image: Path, inspection: Path, plan_path: 
     snapshot = output / 'full-frame.png'
     snapshot.write_bytes(original)
     normalizer_sha256 = digest(executable)
-    observations = list(base['text'])
+    focused = []
     attachments = []
     scale = plan['scale']
     for region in plan['regions']:
@@ -137,7 +138,7 @@ def inspect_regions(executable: Path, image: Path, inspection: Path, plan_path: 
                 observed['sourceSha256'] != digest(expanded) or observed['pngSha256'] != digest(normalized)):
             raise ValueError('The focused OCR output does not match its crop.')
         for item in observed['text']:
-            retain_text(observations, {**item, 'bounds': project_bounds(item['bounds'], region, width, height)})
+            focused.append({**item, 'bounds': project_bounds(item['bounds'], region, width, height)})
         attachments.append({'region': region, 'cropSha256': digest(crop), 'expandedSha256': digest(expanded),
                             'normalizedSha256': digest(normalized), 'ocrSha256': observed_sha256,
                             'observation': evidence.name})
@@ -145,7 +146,7 @@ def inspect_regions(executable: Path, image: Path, inspection: Path, plan_path: 
         raise ValueError('The normalizer changed during focused OCR.')
     evidence = output / 'evidence.json'
     write_json(evidence, {key: base[key] for key in ('sourceSha256', 'pngSha256')} |
-               {'state': plan['state'], 'mode': plan['mode'], 'text': without_fragments(observations)})
+               {'state': plan['state'], 'mode': plan['mode'], 'text': reconcile_text(base['text'], focused)})
     write_json(output / 'receipt.json', {
         'sourceSha256': base['sourceSha256'], 'normalizedImageSha256': base['pngSha256'],
         'originalOcrSha256': original_ocr_sha256, 'normalizerSha256': normalizer_sha256,

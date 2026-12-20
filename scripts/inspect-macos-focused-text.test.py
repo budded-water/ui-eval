@@ -22,8 +22,8 @@ class FocusedTextTests(unittest.TestCase):
             {'value': 'Do Not Continue', 'confidence': .95, 'bounds': line},
             {'value': 'Continue', 'confidence': .5, 'bounds': fragment},
         ]
-        tool['retain_text'](observations, {'value': 'Continue', 'confidence': .99, 'bounds': fragment})
-        self.assertEqual([item['value'] for item in tool['without_fragments'](observations)], ['Do Not Continue'])
+        clipped = {'value': 'Continue', 'confidence': .99, 'bounds': fragment}
+        self.assertEqual(tool['reconcile_text'](observations, [clipped]), observations)
 
     def test_fragment_reconciliation_is_independent_of_crop_order(self):
         line = {'x': .2, 'y': .3, 'width': .5, 'height': .06}
@@ -33,10 +33,13 @@ class FocusedTextTests(unittest.TestCase):
         second = {**clipped, 'bounds': {**fragment, 'y': .6}}
         for crops in ((clipped, whole, second), (whole, second, clipped)):
             with self.subTest(crops=crops):
-                observations = []
-                for crop in crops:
-                    tool['retain_text'](observations, crop)
-                self.assertCountEqual(tool['without_fragments'](observations), [whole, second])
+                self.assertCountEqual(tool['reconcile_text']([], list(crops)), [whole, second])
+
+    def test_broad_crop_cannot_erase_original_text(self):
+        first = {'x': .2, 'y': .3, 'width': .1, 'height': .05}
+        original = [{'value': 'Cancel', 'confidence': .95, 'bounds': first}]
+        broad = {'value': 'Cancel Continue', 'confidence': .9, 'bounds': {**first, 'width': .3}}
+        self.assertCountEqual(tool['reconcile_text'](original, [broad]), [*original, broad])
 
     def test_keeps_the_same_label_in_distinct_regions(self):
         first = {'x': .1, 'y': .3, 'width': .1, 'height': .06}
